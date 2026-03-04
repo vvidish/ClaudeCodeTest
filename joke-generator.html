@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Joke Generator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 48px 40px;
+      max-width: 600px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    .emoji {
+      font-size: 56px;
+      margin-bottom: 12px;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+
+    .emoji.spin {
+      transform: rotate(360deg);
+    }
+
+    h1 {
+      color: #fff;
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 36px;
+      letter-spacing: -0.5px;
+    }
+
+    h1 span {
+      color: #e94560;
+    }
+
+    .joke-box {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 28px 24px;
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 28px;
+      transition: opacity 0.3s ease;
+    }
+
+    .joke-box.loading {
+      opacity: 0.4;
+    }
+
+    .joke-text {
+      color: #e0e0e0;
+      font-size: 1.15rem;
+      line-height: 1.7;
+    }
+
+    .setup {
+      color: #fff;
+      font-weight: 600;
+      font-size: 1.2rem;
+      margin-bottom: 12px;
+    }
+
+    .punchline {
+      color: #f5c518;
+      font-size: 1.1rem;
+      font-style: italic;
+    }
+
+    .category-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .chip {
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: rgba(255, 255, 255, 0.6);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .chip:hover,
+    .chip.active {
+      background: #e94560;
+      border-color: #e94560;
+      color: #fff;
+    }
+
+    .btn {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      padding: 14px 36px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, background 0.2s;
+      box-shadow: 0 4px 20px rgba(233, 69, 96, 0.4);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(233, 69, 96, 0.55);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: rgba(255, 255, 255, 0.7);
+      padding: 13px 24px;
+      font-size: 0.9rem;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .counter {
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 0.8rem;
+      margin-top: 24px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #333;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-size: 0.88rem;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <span class="emoji" id="emoji">😂</span>
+  <h1>Joke <span>Generator</span></h1>
+
+  <div class="category-bar">
+    <button class="chip active" data-cat="any">Any</button>
+    <button class="chip" data-cat="programming">Programming</button>
+    <button class="chip" data-cat="pun">Puns</button>
+    <button class="chip" data-cat="dark">Dark</button>
+    <button class="chip" data-cat="misc">Misc</button>
+  </div>
+
+  <div class="joke-box" id="jokeBox">
+    <p class="joke-text" id="jokeText">Hit the button and get a joke!</p>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="genBtn" onclick="getJoke()">Tell me a joke!</button>
+    <button class="btn-secondary" onclick="copyJoke()">Copy</button>
+    <button class="btn-secondary" onclick="shareJoke()">Share</button>
+  </div>
+
+  <p class="counter" id="counter"></p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const FALLBACK_JOKES = [
+    { type: "twopart", setup: "Why do programmers prefer dark mode?", delivery: "Because light attracts bugs!" },
+    { type: "twopart", setup: "How many programmers does it take to change a light bulb?", delivery: "None. That's a hardware problem." },
+    { type: "single", joke: "I told my wife she was drawing her eyebrows too high. She looked surprised." },
+    { type: "twopart", setup: "Why don't scientists trust atoms?", delivery: "Because they make up everything!" },
+    { type: "single", joke: "I'm reading a book about anti-gravity. It's impossible to put down." },
+    { type: "twopart", setup: "What do you call a fake noodle?", delivery: "An impasta!" },
+    { type: "twopart", setup: "Why did the scarecrow win an award?", delivery: "He was outstanding in his field." },
+    { type: "twopart", setup: "A SQL query walks into a bar, walks up to two tables and asks...", delivery: "Can I join you?" },
+    { type: "single", joke: "There are 10 types of people in this world: those who understand binary, and those who don't." },
+    { type: "twopart", setup: "Why was the JavaScript developer sad?", delivery: "Because he didn't Node how to Express himself." },
+  ];
+
+  const CATEGORY_MAP = { any: "Any", programming: "Programming", pun: "Pun", dark: "Dark", misc: "Misc" };
+  const EMOJI_MAP = { programming: "💻", pun: "🥁", dark: "🌑", misc: "🎲", any: "😂" };
+
+  let currentJoke = null;
+  let jokeCount = 0;
+  let selectedCategory = "any";
+
+  // Category chips
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedCategory = chip.dataset.cat;
+      document.getElementById('emoji').textContent = EMOJI_MAP[selectedCategory] || '😂';
+    });
+  });
+
+  async function getJoke() {
+    const btn = document.getElementById('genBtn');
+    const box = document.getElementById('jokeBox');
+    const emoji = document.getElementById('emoji');
+
+    btn.disabled = true;
+    box.classList.add('loading');
+    emoji.classList.add('spin');
+    setTimeout(() => emoji.classList.remove('spin'), 400);
+
+    try {
+      const cat = selectedCategory === 'any' ? 'Any' : CATEGORY_MAP[selectedCategory] || 'Any';
+      const url = `https://v2.jokeapi.dev/joke/${cat}?blacklistFlags=racist,sexist`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      if (!res.ok) throw new Error('API error');
+      const data = await res.json();
+      if (data.error) throw new Error('No joke');
+      displayJoke(data);
+    } catch {
+      // Fallback to local jokes
+      const joke = FALLBACK_JOKES[Math.floor(Math.random() * FALLBACK_JOKES.length)];
+      displayJoke(joke);
+    } finally {
+      btn.disabled = false;
+      box.classList.remove('loading');
+    }
+  }
+
+  function displayJoke(data) {
+    const el = document.getElementById('jokeText');
+    currentJoke = data;
+    jokeCount++;
+
+    if (data.type === 'twopart') {
+      el.innerHTML = `<div><p class="setup">${data.setup}</p><p class="punchline">${data.delivery}</p></div>`;
+    } else {
+      el.innerHTML = `<p class="joke-text">${data.joke || data.single}</p>`;
+    }
+
+    document.getElementById('counter').textContent = `${jokeCount} joke${jokeCount !== 1 ? 's' : ''} generated`;
+  }
+
+  function getJokeText() {
+    if (!currentJoke) return null;
+    if (currentJoke.type === 'twopart') {
+      return `${currentJoke.setup}\n\n${currentJoke.delivery}`;
+    }
+    return currentJoke.joke || currentJoke.single || '';
+  }
+
+  function copyJoke() {
+    const text = getJokeText();
+    if (!text) { showToast('Generate a joke first!'); return; }
+    navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!'));
+  }
+
+  function shareJoke() {
+    const text = getJokeText();
+    if (!text) { showToast('Generate a joke first!'); return; }
+    if (navigator.share) {
+      navigator.share({ title: 'Joke Generator', text });
+    } else {
+      navigator.clipboard.writeText(text).then(() => showToast('Link copied (share not supported)'));
+    }
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // Keyboard shortcut
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') getJoke();
+  });
+
+  // Load one joke on start
+  getJoke();
+</script>
+</body>
+</html>
