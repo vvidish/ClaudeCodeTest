@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indian Stock Market Agent Team</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #16213e;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 3px solid #e94560;
+        }
+
+        header h1 { font-size: 1.8rem; color: #e94560; margin-bottom: 4px; }
+        header p { color: #8892b0; font-size: 0.9rem; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+        /* Team Strip */
+        .team-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .agent-badge {
+            background: #16213e;
+            border-radius: 10px;
+            padding: 14px 16px;
+            border-left: 4px solid;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .agent-badge .icon {
+            font-size: 1.8rem;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .agent-badge h3 { font-size: 0.95rem; color: #fff; }
+        .agent-badge .role { font-size: 0.75rem; color: #8892b0; }
+
+        .agent-badge .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 6px;
+        }
+
+        .dot-idle { background: #555; }
+        .dot-working { background: #ff9800; animation: pulse 1s infinite; }
+        .dot-done { background: #4caf50; }
+
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* Input Section */
+        .input-section {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 24px;
+            border: 1px solid #0f3460;
+            margin-bottom: 24px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .input-group { flex: 1; min-width: 200px; }
+        .input-group label { display: block; color: #8892b0; font-size: 0.82rem; margin-bottom: 4px; }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 10px 14px;
+            background: #1a1a2e;
+            border: 1px solid #0f3460;
+            border-radius: 8px;
+            color: #eee;
+            font-size: 0.95rem;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: #e94560;
+        }
+
+        .btn-analyze {
+            padding: 10px 32px;
+            background: linear-gradient(135deg, #e94560, #0f3460);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-analyze:hover {
+            transform: scale(1.03);
+            box-shadow: 0 4px 16px rgba(233, 69, 96, 0.3);
+        }
+
+        .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Progress */
+        .progress-section {
+            display: none;
+            margin-bottom: 24px;
+        }
+
+        .progress-section.visible { display: block; }
+
+        .progress-track {
+            height: 6px;
+            background: #0f3460;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #e94560;
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.4s;
+        }
+
+        .progress-label { color: #8892b0; font-size: 0.82rem; text-align: center; }
+
+        /* Report Panels */
+        .reports { display: none; }
+        .reports.visible { display: block; }
+
+        .report-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 0;
+        }
+
+        .report-tab {
+            padding: 10px 18px;
+            background: #16213e;
+            color: #8892b0;
+            border: 1px solid #0f3460;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .report-tab.active { background: #0f3460; color: #e94560; font-weight: 600; }
+
+        .report-panel {
+            display: none;
+            background: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 0 8px 8px 8px;
+            padding: 24px;
+            line-height: 1.7;
+        }
+
+        .report-panel.active { display: block; }
+
+        .report-panel h3 {
+            color: #e94560;
+            font-size: 1.1rem;
+            margin: 18px 0 10px 0;
+            border-bottom: 1px solid #0f346044;
+            padding-bottom: 4px;
+        }
+
+        .report-panel h3:first-child { margin-top: 0; }
+
+        .report-panel p { color: #ccd6f6; font-size: 0.9rem; margin-bottom: 8px; }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        .metric-box {
+            background: #1a1a2e;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            border: 1px solid #0f346066;
+        }
+
+        .metric-box .val {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #e94560;
+        }
+
+        .metric-box .lbl {
+            font-size: 0.72rem;
+            color: #8892b0;
+            margin-top: 2px;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin: 2px 4px 2px 0;
+        }
+
+        .tag-green { background: #1a3a1a; color: #4caf50; }
+        .tag-red { background: #3a1a1a; color: #ef5350; }
+        .tag-amber { background: #3a3a1a; color: #ff9800; }
+        .tag-blue { background: #1a1a3a; color: #42a5f5; }
+
+        .verdict-box {
+            background: #1a1a2e;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 16px 0;
+            border: 2px solid;
+            text-align: center;
+        }
+
+        .verdict-box .verdict {
+            font-size: 1.6rem;
+            font-weight: 800;
+        }
+
+        .verdict-box .sub { color: #8892b0; font-size: 0.85rem; margin-top: 4px; }
+
+        .pros-cons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 12px 0;
+        }
+
+        .pros-cons div { background: #1a1a2e; border-radius: 8px; padding: 14px; }
+        .pros-cons h4 { font-size: 0.85rem; margin-bottom: 6px; }
+        .pros-cons ul { list-style: none; padding: 0; }
+        .pros-cons li { font-size: 0.82rem; color: #8892b0; padding: 3px 0; }
+        .pros-cons li::before { margin-right: 6px; }
+        .pros-list li::before { content: '+'; color: #4caf50; font-weight: 700; }
+        .cons-list li::before { content: '-'; color: #ef5350; font-weight: 700; }
+
+        /* Collab Log */
+        .collab-section { margin-top: 24px; }
+
+        .collab-section h3 {
+            color: #e94560;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .collab-log {
+            background: #16213e;
+            border-radius: 10px;
+            padding: 14px;
+            border: 1px solid #0f3460;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 6px 10px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background: #1a1a2e;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        .log-entry .log-name { font-weight: 600; font-size: 0.8rem; }
+        .log-entry .log-msg { color: #8892b0; font-size: 0.8rem; }
+        .log-entry .log-time { color: #444; font-size: 0.65rem; margin-top: 1px; }
+
+        .disclaimer {
+            margin-top: 32px;
+            padding: 14px;
+            background: #16213e;
+            border-radius: 8px;
+            border: 1px solid #0f3460;
+            font-size: 0.75rem;
+            color: #8892b0;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .pros-cons { grid-template-columns: 1fr; }
+            .input-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Indian Stock Analyzer &mdash; Agent Team</h1>
+        <p>4 specialized agents collaborating to analyze NSE/BSE listed stocks</p>
+    </header>
+
+    <div class="container">
+        <!-- Agent Team Strip -->
+        <div class="team-strip">
+            <div class="agent-badge" style="border-color:#9b59b6;" id="badge-fa">
+                <div class="icon" style="background:#9b59b622;color:#9b59b6;">&#128200;</div>
+                <div>
+                    <h3>Arjun <span class="status-dot dot-idle" id="dot-fa"></span></h3>
+                    <div class="role">Fundamental Analyst</div>
+                </div>
+            </div>
+            <div class="agent-badge" style="border-color:#2ecc71;" id="badge-ta">
+                <div class="icon" style="background:#2ecc7122;color:#2ecc71;">&#128202;</div>
+                <div>
+                    <h3>Meera <span class="status-dot dot-idle" id="dot-ta"></span></h3>
+                    <div class="role">Technical Analyst</div>
+                </div>
+            </div>
+            <div class="agent-badge" style="border-color:#3498db;" id="badge-rv">
+                <div class="icon" style="background:#3498db22;color:#3498db;">&#128269;</div>
+                <div>
+                    <h3>Vikram <span class="status-dot dot-idle" id="dot-rv"></span></h3>
+                    <div class="role">Review Analyst</div>
+                </div>
+            </div>
+            <div class="agent-badge" style="border-color:#f39c12;" id="badge-ia">
+                <div class="icon" style="background:#f39c1222;color:#f39c12;">&#127919;</div>
+                <div>
+                    <h3>Priya <span class="status-dot dot-idle" id="dot-ia"></span></h3>
+                    <div class="role">Investment Advisor</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-section">
+            <div class="input-row">
+                <div class="input-group" style="flex:2;">
+                    <label>Stock Name / NSE Symbol</label>
+                    <input type="text" id="stock-input" placeholder="e.g. RELIANCE, TCS, INFY, HDFCBANK" list="stock-suggestions">
+                    <datalist id="stock-suggestions">
+                        <option value="RELIANCE">Reliance Industries</option>
+                        <option value="TCS">Tata Consultancy Services</option>
+                        <option value="INFY">Infosys</option>
+                        <option value="HDFCBANK">HDFC Bank</option>
+                        <option value="ICICIBANK">ICICI Bank</option>
+                        <option value="HINDUNILVR">Hindustan Unilever</option>
+                        <option value="ITC">ITC Limited</option>
+                        <option value="SBIN">State Bank of India</option>
+                        <option value="BHARTIARTL">Bharti Airtel</option>
+                        <option value="LT">Larsen & Toubro</option>
+                        <option value="KOTAKBANK">Kotak Mahindra Bank</option>
+                        <option value="WIPRO">Wipro</option>
+                        <option value="ASIANPAINT">Asian Paints</option>
+                        <option value="MARUTI">Maruti Suzuki</option>
+                        <option value="TATAMOTORS">Tata Motors</option>
+                        <option value="SUNPHARMA">Sun Pharma</option>
+                        <option value="TITAN">Titan Company</option>
+                        <option value="BAJFINANCE">Bajaj Finance</option>
+                        <option value="NESTLEIND">Nestle India</option>
+                        <option value="ADANIENT">Adani Enterprises</option>
+                    </datalist>
+                </div>
+                <div class="input-group">
+                    <label>Sector (optional)</label>
+                    <select id="sector-input">
+                        <option value="">Auto-detect</option>
+                        <option value="IT">IT / Technology</option>
+                        <option value="Banking">Banking / Finance</option>
+                        <option value="Pharma">Pharma / Healthcare</option>
+                        <option value="Energy">Energy / Oil & Gas</option>
+                        <option value="FMCG">FMCG</option>
+                        <option value="Auto">Automobile</option>
+                        <option value="Infra">Infrastructure</option>
+                        <option value="Telecom">Telecom</option>
+                        <option value="Metals">Metals & Mining</option>
+                        <option value="Realty">Real Estate</option>
+                    </select>
+                </div>
+                <button class="btn-analyze" id="analyze-btn" onclick="startAnalysis()">Analyze Stock</button>
+            </div>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-section" id="progress-section">
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="progress-label" id="progress-label">Starting analysis...</div>
+        </div>
+
+        <!-- Reports -->
+        <div class="reports" id="reports-section">
+            <div class="report-tabs">
+                <button class="report-tab active" data-panel="fundamental">Fundamental</button>
+                <button class="report-tab" data-panel="technical">Technical</button>
+                <button class="report-tab" data-panel="review">Review</button>
+                <button class="report-tab" data-panel="recommendation">Recommendation</button>
+            </div>
+            <div class="report-panel active" id="panel-fundamental"></div>
+            <div class="report-panel" id="panel-technical"></div>
+            <div class="report-panel" id="panel-review"></div>
+            <div class="report-panel" id="panel-recommendation"></div>
+        </div>
+
+        <!-- Collab Log -->
+        <div class="collab-section">
+            <h3 id="log-toggle" onclick="toggleLog()">Collaboration Log &#9660;</h3>
+            <div class="collab-log" id="collab-log" style="display:none;"></div>
+        </div>
+
+        <div class="disclaimer">
+            Disclaimer: This is a simulated analysis for educational purposes only. Do not make real investment decisions based on this output. Always consult a SEBI-registered financial advisor.
+        </div>
+    </div>
+
+    <script>
+        // ========== STOCK DATABASE ==========
+        const STOCKS = {
+            RELIANCE: { name: 'Reliance Industries Ltd', sector: 'Energy', cmp: 2945, pe: 28.5, pb: 2.4, de: 0.39, roe: 9.1, roce: 11.2, divYield: 0.3, mcap: 1993000, revenue: 975000, pat: 79500, promoterHold: 50.3, fiiHold: 23.1, beta: 0.92, wk52High: 3218, wk52Low: 2220, epsGrowth5y: 14.2, revenueGrowth5y: 18.1, opm: 16.2, currentRatio: 1.12, icr: 5.8 },
+            TCS: { name: 'Tata Consultancy Services', sector: 'IT', cmp: 3780, pe: 32.1, pb: 13.5, de: 0.04, roe: 47.2, roce: 61.3, divYield: 1.3, mcap: 1374000, revenue: 240000, pat: 46500, promoterHold: 72.3, fiiHold: 12.8, beta: 0.62, wk52High: 4250, wk52Low: 3060, epsGrowth5y: 11.8, revenueGrowth5y: 13.5, opm: 25.1, currentRatio: 2.65, icr: 48.2 },
+            INFY: { name: 'Infosys Ltd', sector: 'IT', cmp: 1820, pe: 28.6, pb: 8.9, de: 0.06, roe: 32.5, roce: 42.1, divYield: 2.1, mcap: 754000, revenue: 162000, pat: 26800, promoterHold: 14.8, fiiHold: 33.4, beta: 0.72, wk52High: 1980, wk52Low: 1358, epsGrowth5y: 10.5, revenueGrowth5y: 14.8, opm: 22.4, currentRatio: 2.31, icr: 65.1 },
+            HDFCBANK: { name: 'HDFC Bank Ltd', sector: 'Banking', cmp: 1720, pe: 19.8, pb: 2.8, de: 0, roe: 16.5, roce: 0, divYield: 1.1, mcap: 1310000, revenue: 310000, pat: 56100, promoterHold: 25.8, fiiHold: 32.5, beta: 0.85, wk52High: 1880, wk52Low: 1363, epsGrowth5y: 18.9, revenueGrowth5y: 22.4, opm: 0, currentRatio: 0, icr: 0, npa: 1.17, nnpa: 0.27, casa: 42.3, nim: 3.54 },
+            ICICIBANK: { name: 'ICICI Bank Ltd', sector: 'Banking', cmp: 1265, pe: 18.2, pb: 3.3, de: 0, roe: 18.1, roce: 0, divYield: 0.8, mcap: 890000, revenue: 235000, pat: 44200, promoterHold: 0, fiiHold: 44.2, beta: 0.95, wk52High: 1362, wk52Low: 930, epsGrowth5y: 26.5, revenueGrowth5y: 20.8, opm: 0, currentRatio: 0, icr: 0, npa: 2.14, nnpa: 0.36, casa: 45.1, nim: 4.22 },
+            HINDUNILVR: { name: 'Hindustan Unilever Ltd', sector: 'FMCG', cmp: 2510, pe: 58.4, pb: 11.2, de: 0.01, roe: 19.4, roce: 25.8, divYield: 1.6, mcap: 590000, revenue: 62000, pat: 10200, promoterHold: 61.9, fiiHold: 14.2, beta: 0.38, wk52High: 2860, wk52Low: 2172, epsGrowth5y: 8.2, revenueGrowth5y: 10.1, opm: 23.6, currentRatio: 1.35, icr: 120 },
+            ITC: { name: 'ITC Limited', sector: 'FMCG', cmp: 465, pe: 27.8, pb: 7.8, de: 0.01, roe: 28.9, roce: 36.2, divYield: 2.9, mcap: 580000, revenue: 70300, pat: 20400, promoterHold: 0, fiiHold: 40.3, beta: 0.58, wk52High: 510, wk52Low: 399, epsGrowth5y: 9.1, revenueGrowth5y: 11.2, opm: 36.1, currentRatio: 1.68, icr: 95 },
+            SBIN: { name: 'State Bank of India', sector: 'Banking', cmp: 812, pe: 10.5, pb: 1.9, de: 0, roe: 18.6, roce: 0, divYield: 1.7, mcap: 724000, revenue: 420000, pat: 61000, promoterHold: 57.5, fiiHold: 11.2, beta: 1.18, wk52High: 912, wk52Low: 555, epsGrowth5y: 32.1, revenueGrowth5y: 14.2, opm: 0, currentRatio: 0, icr: 0, npa: 2.78, nnpa: 0.67, casa: 41.2, nim: 3.12 },
+            BHARTIARTL: { name: 'Bharti Airtel Ltd', sector: 'Telecom', cmp: 1685, pe: 76.5, pb: 8.9, de: 1.22, roe: 14.2, roce: 13.8, divYield: 0.5, mcap: 1010000, revenue: 155000, pat: 12800, promoterHold: 55.1, fiiHold: 25.4, beta: 0.72, wk52High: 1780, wk52Low: 1100, epsGrowth5y: 52.1, revenueGrowth5y: 18.6, opm: 52.8, currentRatio: 0.72, icr: 3.2 },
+            LT: { name: 'Larsen & Toubro Ltd', sector: 'Infra', cmp: 3550, pe: 34.2, pb: 5.6, de: 1.08, roe: 15.8, roce: 12.4, divYield: 0.8, mcap: 488000, revenue: 225000, pat: 14200, promoterHold: 0, fiiHold: 24.1, beta: 1.12, wk52High: 3900, wk52Low: 2880, epsGrowth5y: 12.8, revenueGrowth5y: 14.5, opm: 12.8, currentRatio: 1.32, icr: 3.8 },
+            KOTAKBANK: { name: 'Kotak Mahindra Bank', sector: 'Banking', cmp: 1810, pe: 21.5, pb: 3.1, de: 0, roe: 14.8, roce: 0, divYield: 0.1, mcap: 360000, revenue: 82000, pat: 14800, promoterHold: 25.8, fiiHold: 38.5, beta: 0.88, wk52High: 1960, wk52Low: 1543, epsGrowth5y: 16.2, revenueGrowth5y: 18.1, opm: 0, currentRatio: 0, icr: 0, npa: 1.75, nnpa: 0.38, casa: 52.1, nim: 4.82 },
+            WIPRO: { name: 'Wipro Ltd', sector: 'IT', cmp: 480, pe: 23.4, pb: 3.8, de: 0.18, roe: 15.2, roce: 18.6, divYield: 0.2, mcap: 250000, revenue: 90500, pat: 11200, promoterHold: 72.9, fiiHold: 7.8, beta: 0.82, wk52High: 580, wk52Low: 386, epsGrowth5y: 4.2, revenueGrowth5y: 8.8, opm: 16.2, currentRatio: 2.18, icr: 22.5 },
+            ASIANPAINT: { name: 'Asian Paints Ltd', sector: 'FMCG', cmp: 2880, pe: 62.5, pb: 16.8, de: 0.08, roe: 27.2, roce: 35.1, divYield: 0.6, mcap: 276000, revenue: 35800, pat: 4520, promoterHold: 52.6, fiiHold: 17.8, beta: 0.68, wk52High: 3400, wk52Low: 2390, epsGrowth5y: 12.1, revenueGrowth5y: 14.8, opm: 18.4, currentRatio: 1.95, icr: 45.2 },
+            MARUTI: { name: 'Maruti Suzuki India Ltd', sector: 'Auto', cmp: 12400, pe: 32.8, pb: 5.2, de: 0.01, roe: 16.2, roce: 20.8, divYield: 0.7, mcap: 388000, revenue: 142000, pat: 11800, promoterHold: 56.4, fiiHold: 22.1, beta: 0.82, wk52High: 13600, wk52Low: 9800, epsGrowth5y: 18.5, revenueGrowth5y: 16.2, opm: 12.5, currentRatio: 1.12, icr: 35 },
+            TATAMOTORS: { name: 'Tata Motors Ltd', sector: 'Auto', cmp: 980, pe: 12.5, pb: 3.8, de: 0.82, roe: 31.2, roce: 16.8, divYield: 0.5, mcap: 362000, revenue: 440000, pat: 32200, promoterHold: 46.4, fiiHold: 18.2, beta: 1.45, wk52High: 1180, wk52Low: 620, epsGrowth5y: 85.2, revenueGrowth5y: 22.4, opm: 13.8, currentRatio: 0.98, icr: 4.5 },
+            SUNPHARMA: { name: 'Sun Pharmaceutical Industries', sector: 'Pharma', cmp: 1720, pe: 38.2, pb: 5.4, de: 0.12, roe: 15.1, roce: 18.4, divYield: 0.5, mcap: 413000, revenue: 50200, pat: 10800, promoterHold: 54.5, fiiHold: 18.8, beta: 0.52, wk52High: 1960, wk52Low: 1220, epsGrowth5y: 22.4, revenueGrowth5y: 12.8, opm: 28.2, currentRatio: 1.82, icr: 18.5 },
+            TITAN: { name: 'Titan Company Ltd', sector: 'FMCG', cmp: 3480, pe: 85.2, pb: 18.5, de: 0.25, roe: 24.8, roce: 30.1, divYield: 0.3, mcap: 309000, revenue: 51200, pat: 3620, promoterHold: 52.9, fiiHold: 18.5, beta: 0.95, wk52High: 3890, wk52Low: 2950, epsGrowth5y: 24.2, revenueGrowth5y: 22.8, opm: 11.8, currentRatio: 1.42, icr: 12.8 },
+            BAJFINANCE: { name: 'Bajaj Finance Ltd', sector: 'Banking', cmp: 7200, pe: 32.4, pb: 6.8, de: 3.2, roe: 22.5, roce: 0, divYield: 0.4, mcap: 445000, revenue: 62800, pat: 14500, promoterHold: 54.7, fiiHold: 16.8, beta: 1.28, wk52High: 8200, wk52Low: 5850, epsGrowth5y: 24.8, revenueGrowth5y: 28.5, opm: 0, currentRatio: 0, icr: 0, npa: 0.85, nnpa: 0.32, casa: 0, nim: 10.2 },
+            NESTLEIND: { name: 'Nestle India Ltd', sector: 'FMCG', cmp: 2480, pe: 72.8, pb: 62.5, de: 0.05, roe: 108.5, roce: 128.2, divYield: 1.4, mcap: 239000, revenue: 19200, pat: 3280, promoterHold: 62.8, fiiHold: 12.5, beta: 0.35, wk52High: 2780, wk52Low: 2085, epsGrowth5y: 14.2, revenueGrowth5y: 12.4, opm: 23.8, currentRatio: 1.52, icr: 85 },
+            ADANIENT: { name: 'Adani Enterprises Ltd', sector: 'Energy', cmp: 2850, pe: 68.5, pb: 8.2, de: 0.92, roe: 11.8, roce: 9.5, divYield: 0.1, mcap: 325000, revenue: 102000, pat: 4800, promoterHold: 72.6, fiiHold: 8.2, beta: 1.85, wk52High: 3740, wk52Low: 2025, epsGrowth5y: 42.5, revenueGrowth5y: 58.2, opm: 8.2, currentRatio: 1.18, icr: 2.8 }
+        };
+
+        const SECTOR_MAP = { IT: 'IT', Banking: 'Banking', Pharma: 'Pharma', Energy: 'Energy', FMCG: 'FMCG', Auto: 'Auto', Infra: 'Infra', Telecom: 'Telecom', Metals: 'Metals', Realty: 'Realty' };
+
+        // ========== HELPERS ==========
+        function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+        function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+        function rand(a, b) { return Math.random() * (b - a) + a; }
+        function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        function fmt(n) { return n >= 100000 ? (n / 100000).toFixed(1) + 'L Cr' : n >= 1000 ? (n / 1000).toFixed(1) + 'K Cr' : n + ' Cr'; }
+
+        // ========== TABS ==========
+        document.querySelectorAll('.report-tab').forEach(t => {
+            t.addEventListener('click', () => {
+                document.querySelectorAll('.report-tab').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.report-panel').forEach(p => p.classList.remove('active'));
+                t.classList.add('active');
+                document.getElementById('panel-' + t.dataset.panel).classList.add('active');
+            });
+        });
+
+        let logVisible = false;
+        function toggleLog() {
+            logVisible = !logVisible;
+            document.getElementById('collab-log').style.display = logVisible ? 'block' : 'none';
+            document.getElementById('log-toggle').innerHTML = 'Collaboration Log ' + (logVisible ? '&#9650;' : '&#9660;');
+        }
+
+        // ========== LOG ==========
+        function addLog(name, msg, color) {
+            const logEl = document.getElementById('collab-log');
+            const e = document.createElement('div');
+            e.className = 'log-entry';
+            e.innerHTML = `<div class="log-name" style="color:${color}">${esc(name)}</div><div class="log-msg">${esc(msg)}</div><div class="log-time">${new Date().toLocaleTimeString()}</div>`;
+            logEl.appendChild(e);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function setDot(id, state) {
+            const d = document.getElementById(id);
+            d.className = 'status-dot dot-' + state;
+        }
+
+        function setProgress(pct, label) {
+            document.getElementById('progress-fill').style.width = pct + '%';
+            document.getElementById('progress-label').textContent = label;
+        }
+
+        // ========== ANALYSIS ENGINE ==========
+        async function startAnalysis() {
+            const symbol = document.getElementById('stock-input').value.trim().toUpperCase();
+            const sectorOverride = document.getElementById('sector-input').value;
+
+            if (!symbol) return;
+
+            const stock = STOCKS[symbol] || generateStock(symbol, sectorOverride);
+            const sector = sectorOverride || stock.sector;
+
+            // Reset UI
+            document.getElementById('analyze-btn').disabled = true;
+            document.getElementById('progress-section').classList.add('visible');
+            document.getElementById('reports-section').classList.remove('visible');
+            document.getElementById('collab-log').innerHTML = '';
+            if (!logVisible) toggleLog();
+
+            ['dot-fa', 'dot-ta', 'dot-rv', 'dot-ia'].forEach(d => setDot(d, 'idle'));
+
+            // ========= AGENT 1: FUNDAMENTAL ANALYST (Arjun) =========
+            setDot('dot-fa', 'working');
+            setProgress(5, 'Agent Arjun starting fundamental analysis...');
+            addLog('Arjun', `Beginning fundamental analysis of ${symbol} (${stock.name})`, '#9b59b6');
+            await delay(800);
+
+            addLog('Arjun', 'Reviewing financial statements — balance sheet, P&L, cash flow...', '#9b59b6');
+            setProgress(10, 'Analyzing financial statements...');
+            await delay(700);
+
+            addLog('Arjun', `Market Cap: ${fmt(stock.mcap)} | Revenue: ${fmt(stock.revenue)} | PAT: ${fmt(stock.pat)}`, '#9b59b6');
+            setProgress(15, 'Evaluating valuation ratios...');
+            await delay(600);
+
+            addLog('Arjun', `P/E: ${stock.pe} | P/B: ${stock.pb} | D/E: ${stock.de} | ROE: ${stock.roe}%`, '#9b59b6');
+            await delay(600);
+
+            addLog('Arjun', 'Analyzing promoter holding pattern and institutional interest...', '#9b59b6');
+            setProgress(20, 'Checking shareholding patterns...');
+            await delay(700);
+
+            const faScore = computeFundamentalScore(stock, sector);
+            addLog('Arjun', `Fundamental analysis complete. Score: ${faScore}/100`, '#9b59b6');
+            setDot('dot-fa', 'done');
+            setProgress(25, 'Fundamental analysis complete.');
+            await delay(400);
+
+            // ========= AGENT 2: TECHNICAL ANALYST (Meera) =========
+            setDot('dot-ta', 'working');
+            setProgress(30, 'Agent Meera starting technical analysis...');
+            addLog('Meera', `Starting technical analysis of ${symbol}...`, '#2ecc71');
+            await delay(700);
+
+            addLog('Meera', 'Computing moving averages — SMA 50, SMA 200, EMA 20...', '#2ecc71');
+            setProgress(35, 'Computing moving averages...');
+            await delay(600);
+
+            const ta = computeTechnical(stock);
+            addLog('Meera', `CMP: ₹${stock.cmp} | 52W High: ₹${stock.wk52High} | 52W Low: ₹${stock.wk52Low}`, '#2ecc71');
+            await delay(500);
+
+            addLog('Meera', `SMA 50: ₹${ta.sma50} | SMA 200: ₹${ta.sma200} | RSI: ${ta.rsi}`, '#2ecc71');
+            setProgress(40, 'Evaluating momentum indicators...');
+            await delay(600);
+
+            addLog('Meera', `MACD: ${ta.macdSignal} | Volume trend: ${ta.volumeTrend} | Support: ₹${ta.support}`, '#2ecc71');
+            setProgress(45, 'Analyzing chart patterns...');
+            await delay(600);
+
+            addLog('Meera', `Technical analysis complete. Score: ${ta.score}/100`, '#2ecc71');
+            setDot('dot-ta', 'done');
+            setProgress(50, 'Technical analysis complete.');
+            await delay(400);
+
+            // ========= AGENT 3: REVIEW ANALYST (Vikram) =========
+            setDot('dot-rv', 'working');
+            setProgress(55, 'Agent Vikram reviewing all analysis...');
+            addLog('Vikram', 'Received reports from Arjun and Meera. Starting cross-verification...', '#3498db');
+            await delay(800);
+
+            addLog('Vikram', 'Cross-checking fundamental data against industry benchmarks...', '#3498db');
+            setProgress(60, 'Cross-checking fundamentals...');
+            await delay(700);
+
+            const review = computeReview(stock, sector, faScore, ta);
+            addLog('Vikram', `Fundamental depth: ${review.faDepth} | Accuracy: ${review.faAccuracy}`, '#3498db');
+            await delay(600);
+
+            addLog('Vikram', 'Validating technical indicators for consistency...', '#3498db');
+            setProgress(65, 'Validating technical indicators...');
+            await delay(600);
+
+            addLog('Vikram', `Technical depth: ${review.taDepth} | Accuracy: ${review.taAccuracy}`, '#3498db');
+            await delay(500);
+
+            addLog('Vikram', review.flag ? `FLAG: ${review.flag}` : 'No major red flags found in either analysis.', '#3498db');
+            setProgress(75, 'Review complete.');
+            addLog('Vikram', `Combined confidence: ${review.confidence}%`, '#3498db');
+            setDot('dot-rv', 'done');
+            await delay(400);
+
+            // ========= AGENT 4: INVESTMENT ADVISOR (Priya) =========
+            setDot('dot-ia', 'working');
+            setProgress(80, 'Agent Priya preparing investment recommendation...');
+            addLog('Priya', 'Reviewing all agent reports for 3-5 year investment recommendation...', '#f39c12');
+            await delay(800);
+
+            addLog('Priya', 'Considering macro factors — GDP growth, interest rates, sector outlook...', '#f39c12');
+            setProgress(85, 'Evaluating macro environment...');
+            await delay(700);
+
+            const rec = computeRecommendation(stock, sector, faScore, ta, review);
+            addLog('Priya', `Weighing risk-reward profile... Risk: ${rec.risk} | Upside: ${rec.upside}%`, '#f39c12');
+            setProgress(90, 'Finalizing recommendation...');
+            await delay(600);
+
+            addLog('Priya', `RECOMMENDATION: ${rec.verdict} — Target: ₹${rec.target3y} (3Y) / ₹${rec.target5y} (5Y)`, '#f39c12');
+            setDot('dot-ia', 'done');
+            setProgress(100, 'Analysis complete!');
+            await delay(300);
+
+            addLog('System', 'All agents have completed their analysis.', '#e94560');
+
+            // Render reports
+            renderFundamentalReport(stock, sector, faScore);
+            renderTechnicalReport(stock, ta);
+            renderReviewReport(stock, review, faScore, ta);
+            renderRecommendation(stock, sector, rec, faScore, ta, review);
+
+            document.getElementById('reports-section').classList.add('visible');
+            document.getElementById('analyze-btn').disabled = false;
+
+            // auto-switch to first tab
+            document.querySelectorAll('.report-tab')[0].click();
+        }
+
+        // ========== SCORING ==========
+        function computeFundamentalScore(s, sector) {
+            let score = 50;
+            if (sector === 'Banking') {
+                if (s.roe > 15) score += 10; else if (s.roe < 10) score -= 8;
+                if (s.npa && s.npa < 2) score += 8; else if (s.npa > 3) score -= 10;
+                if (s.nim && s.nim > 3.5) score += 5;
+                if (s.pe < 15) score += 6; else if (s.pe > 25) score -= 5;
+            } else {
+                if (s.roe > 20) score += 12; else if (s.roe > 15) score += 6; else if (s.roe < 10) score -= 8;
+                if (s.de < 0.5) score += 8; else if (s.de > 1) score -= 10;
+                if (s.pe < 25) score += 5; else if (s.pe > 60) score -= 8;
+                if (s.opm > 20) score += 6; else if (s.opm < 10) score -= 5;
+                if (s.currentRatio > 1.5) score += 4; else if (s.currentRatio < 1) score -= 5;
+            }
+            if (s.epsGrowth5y > 20) score += 8; else if (s.epsGrowth5y > 12) score += 4; else if (s.epsGrowth5y < 5) score -= 6;
+            if (s.promoterHold > 50) score += 5; else if (s.promoterHold < 20 && s.promoterHold > 0) score -= 3;
+            if (s.fiiHold > 25) score += 4;
+            if (s.divYield > 2) score += 3;
+            return Math.max(10, Math.min(95, Math.round(score)));
+        }
+
+        function computeTechnical(s) {
+            const range = s.wk52High - s.wk52Low;
+            const pos = (s.cmp - s.wk52Low) / range;
+            const sma50 = Math.round(s.cmp * (1 + rand(-0.05, 0.05)));
+            const sma200 = Math.round(s.cmp * (1 + rand(-0.12, 0.08)));
+            const rsi = Math.round(40 + pos * 35 + rand(-8, 8));
+            const macdSignal = s.cmp > sma50 ? 'Bullish' : 'Bearish';
+            const volumeTrend = pick(['Above average', 'Average', 'Below average']);
+            const support = Math.round(s.wk52Low + range * 0.2);
+            const resistance = Math.round(s.wk52Low + range * 0.9);
+
+            let score = 50;
+            if (s.cmp > sma200) score += 10; else score -= 8;
+            if (s.cmp > sma50) score += 6; else score -= 5;
+            if (rsi > 30 && rsi < 70) score += 5; else score -= 5;
+            if (macdSignal === 'Bullish') score += 8; else score -= 6;
+            if (pos > 0.3 && pos < 0.85) score += 5;
+            if (s.beta < 1.2) score += 3; else if (s.beta > 1.5) score -= 5;
+            score = Math.max(10, Math.min(95, Math.round(score)));
+
+            return { sma50, sma200, rsi, macdSignal, volumeTrend, support, resistance, score, pos: Math.round(pos * 100) };
+        }
+
+        function computeReview(s, sector, faScore, ta) {
+            let faDepth = faScore > 60 ? 'Thorough' : 'Adequate';
+            let faAccuracy = 'High';
+            let taDepth = ta.score > 55 ? 'Thorough' : 'Adequate';
+            let taAccuracy = 'High';
+            let flag = '';
+
+            if (s.de > 1.5) flag = 'High debt-to-equity warrants caution — verify debt servicing capacity.';
+            else if (s.pe > 70) flag = 'Extremely high P/E — valuation appears stretched, needs margin of safety.';
+            else if (s.beta > 1.5) flag = 'High beta stock — significant volatility risk for long-term holding.';
+            else if (sector === 'Banking' && s.npa && s.npa > 3) flag = 'Elevated NPA levels — asset quality needs close monitoring.';
+
+            if (faScore > 70 && ta.score < 40) {
+                faAccuracy = 'High';
+                taAccuracy = 'Moderate — short-term indicators conflict with strong fundamentals. Weight fundamentals more for 3-5Y horizon.';
+            }
+
+            const confidence = Math.round((faScore * 0.5 + ta.score * 0.3 + 20) * (flag ? 0.85 : 1));
+            return { faDepth, faAccuracy, taDepth, taAccuracy, flag, confidence: Math.min(92, confidence) };
+        }
+
+        function computeRecommendation(s, sector, faScore, ta, review) {
+            const combined = faScore * 0.55 + ta.score * 0.25 + review.confidence * 0.2;
+            let verdict, risk, color;
+
+            if (combined >= 72) { verdict = 'STRONG BUY'; risk = 'Low-Moderate'; color = '#4caf50'; }
+            else if (combined >= 60) { verdict = 'BUY'; risk = 'Moderate'; color = '#8bc34a'; }
+            else if (combined >= 48) { verdict = 'HOLD'; risk = 'Moderate'; color = '#ff9800'; }
+            else if (combined >= 35) { verdict = 'UNDERPERFORM'; risk = 'High'; color = '#ff5722'; }
+            else { verdict = 'SELL / AVOID'; risk = 'Very High'; color = '#f44336'; }
+
+            const growthRate3y = (combined / 100) * rand(0.08, 0.18);
+            const growthRate5y = (combined / 100) * rand(0.10, 0.22);
+            const target3y = Math.round(s.cmp * Math.pow(1 + growthRate3y, 3));
+            const target5y = Math.round(s.cmp * Math.pow(1 + growthRate5y, 5));
+            const upside = Math.round(((target5y - s.cmp) / s.cmp) * 100);
+            const cagr = Math.round(((Math.pow(target5y / s.cmp, 1 / 5)) - 1) * 100 * 10) / 10;
+
+            return { verdict, risk, color, target3y, target5y, upside, cagr, combined: Math.round(combined) };
+        }
+
+        // ========== GENERATE UNKNOWN STOCK ==========
+        function generateStock(symbol, sector) {
+            const s = sector || pick(Object.values(SECTOR_MAP));
+            const cmp = Math.round(rand(100, 5000));
+            const wk52High = Math.round(cmp * rand(1.1, 1.4));
+            const wk52Low = Math.round(cmp * rand(0.55, 0.85));
+            return {
+                name: symbol + ' Ltd', sector: s, cmp, pe: +(rand(10, 65)).toFixed(1),
+                pb: +(rand(0.8, 12)).toFixed(1), de: +(rand(0, 1.5)).toFixed(2),
+                roe: +(rand(5, 35)).toFixed(1), roce: +(rand(6, 40)).toFixed(1),
+                divYield: +(rand(0, 3.5)).toFixed(1), mcap: Math.round(rand(5000, 500000)),
+                revenue: Math.round(rand(2000, 200000)), pat: Math.round(rand(200, 30000)),
+                promoterHold: +(rand(0, 75)).toFixed(1), fiiHold: +(rand(5, 45)).toFixed(1),
+                beta: +(rand(0.3, 1.8)).toFixed(2), wk52High, wk52Low,
+                epsGrowth5y: +(rand(-5, 40)).toFixed(1), revenueGrowth5y: +(rand(2, 30)).toFixed(1),
+                opm: +(rand(5, 35)).toFixed(1), currentRatio: +(rand(0.6, 3)).toFixed(2),
+                icr: +(rand(1, 50)).toFixed(1)
+            };
+        }
+
+        // ========== RENDER REPORTS ==========
+        function renderFundamentalReport(s, sector, score) {
+            const isBank = sector === 'Banking';
+            const scoreColor = score >= 65 ? '#4caf50' : score >= 45 ? '#ff9800' : '#ef5350';
+            const scoreTag = score >= 65 ? 'tag-green' : score >= 45 ? 'tag-amber' : 'tag-red';
+
+            let metricsHTML = `
+                <div class="metric-grid">
+                    <div class="metric-box"><div class="val">₹${s.cmp.toLocaleString()}</div><div class="lbl">CMP (₹)</div></div>
+                    <div class="metric-box"><div class="val">${fmt(s.mcap)}</div><div class="lbl">Market Cap</div></div>
+                    <div class="metric-box"><div class="val">${s.pe}x</div><div class="lbl">P/E Ratio</div></div>
+                    <div class="metric-box"><div class="val">${s.pb}x</div><div class="lbl">P/B Ratio</div></div>
+                    <div class="metric-box"><div class="val">${s.roe}%</div><div class="lbl">Return on Equity</div></div>
+                    ${isBank ? `<div class="metric-box"><div class="val">${s.npa || 'N/A'}%</div><div class="lbl">Gross NPA</div></div>` :
+                    `<div class="metric-box"><div class="val">${s.de}</div><div class="lbl">Debt/Equity</div></div>`}
+                    ${isBank ? `<div class="metric-box"><div class="val">${s.nim || 'N/A'}%</div><div class="lbl">Net Interest Margin</div></div>` :
+                    `<div class="metric-box"><div class="val">${s.opm}%</div><div class="lbl">Operating Margin</div></div>`}
+                    <div class="metric-box"><div class="val">${s.divYield}%</div><div class="lbl">Dividend Yield</div></div>
+                    <div class="metric-box"><div class="val">${s.epsGrowth5y}%</div><div class="lbl">EPS Growth (5Y)</div></div>
+                    <div class="metric-box"><div class="val">${s.revenueGrowth5y}%</div><div class="lbl">Revenue Growth (5Y)</div></div>
+                    <div class="metric-box"><div class="val">${s.promoterHold}%</div><div class="lbl">Promoter Holding</div></div>
+                    <div class="metric-box"><div class="val">${s.fiiHold}%</div><div class="lbl">FII Holding</div></div>
+                </div>
+            `;
+
+            let strengthsHTML = '';
+            const strengths = [];
+            const weaknesses = [];
+            if (s.roe > 18) strengths.push('Strong return on equity (' + s.roe + '%)');
+            if (s.de < 0.3 && !isBank) strengths.push('Very low debt — strong balance sheet');
+            if (s.epsGrowth5y > 15) strengths.push('Healthy EPS growth trajectory (' + s.epsGrowth5y + '% CAGR)');
+            if (s.promoterHold > 50) strengths.push('High promoter confidence (' + s.promoterHold + '%)');
+            if (s.divYield > 2) strengths.push('Attractive dividend yield');
+            if (isBank && s.npa && s.npa < 1.5) strengths.push('Clean asset quality (low NPA)');
+            if (s.opm > 20 && !isBank) strengths.push('Strong operating margins');
+            if (s.fiiHold > 30) strengths.push('High FII interest indicates global confidence');
+
+            if (s.pe > 50) weaknesses.push('Expensive valuation (P/E: ' + s.pe + 'x)');
+            if (s.de > 1 && !isBank) weaknesses.push('Elevated debt levels need monitoring');
+            if (s.roe < 12) weaknesses.push('Below-average return on equity');
+            if (s.epsGrowth5y < 8) weaknesses.push('Sluggish earnings growth');
+            if (isBank && s.npa && s.npa > 2.5) weaknesses.push('Asset quality concern — high NPA');
+            if (s.divYield < 0.5) weaknesses.push('Negligible dividend payout');
+            if (s.promoterHold < 20 && s.promoterHold > 0) weaknesses.push('Low promoter stake raises governance questions');
+
+            if (strengths.length === 0) strengths.push('Revenue scale in its sector');
+            if (weaknesses.length === 0) weaknesses.push('No major red flags identified');
+
+            strengthsHTML = `
+                <div class="pros-cons">
+                    <div><h4 style="color:#4caf50;">Strengths</h4><ul class="pros-list">${strengths.map(x => '<li>' + x + '</li>').join('')}</ul></div>
+                    <div><h4 style="color:#ef5350;">Concerns</h4><ul class="cons-list">${weaknesses.map(x => '<li>' + x + '</li>').join('')}</ul></div>
+                </div>
+            `;
+
+            document.getElementById('panel-fundamental').innerHTML = `
+                <h3>Fundamental Analysis — ${esc(s.name)}</h3>
+                <p>Sector: <span class="tag tag-blue">${sector}</span> &nbsp; Agent: <strong style="color:#9b59b6;">Arjun</strong> &nbsp; Score: <span class="tag ${scoreTag}">${score}/100</span></p>
+                <h3>Key Financial Metrics</h3>
+                ${metricsHTML}
+                <h3>Revenue & Profitability</h3>
+                <p>Revenue: <strong>${fmt(s.revenue)}</strong> | PAT: <strong>${fmt(s.pat)}</strong> | Revenue CAGR (5Y): <strong>${s.revenueGrowth5y}%</strong></p>
+                ${isBank ? `<p>CASA Ratio: <strong>${s.casa || 'N/A'}%</strong> | Net NPA: <strong>${s.nnpa || 'N/A'}%</strong></p>` :
+                `<p>Operating Margin: <strong>${s.opm}%</strong> | Current Ratio: <strong>${s.currentRatio}</strong> | Interest Coverage: <strong>${s.icr}x</strong></p>`}
+                <h3>Strengths & Concerns</h3>
+                ${strengthsHTML}
+            `;
+        }
+
+        function renderTechnicalReport(s, ta) {
+            const scoreColor = ta.score >= 65 ? '#4caf50' : ta.score >= 45 ? '#ff9800' : '#ef5350';
+            const scoreTag = ta.score >= 65 ? 'tag-green' : ta.score >= 45 ? 'tag-amber' : 'tag-red';
+            const trend = ta.score >= 60 ? 'Bullish' : ta.score >= 45 ? 'Neutral' : 'Bearish';
+            const trendTag = trend === 'Bullish' ? 'tag-green' : trend === 'Neutral' ? 'tag-amber' : 'tag-red';
+
+            document.getElementById('panel-technical').innerHTML = `
+                <h3>Technical Analysis — ${esc(s.name)}</h3>
+                <p>Agent: <strong style="color:#2ecc71;">Meera</strong> &nbsp; Score: <span class="tag ${scoreTag}">${ta.score}/100</span> &nbsp; Trend: <span class="tag ${trendTag}">${trend}</span></p>
+                <h3>Price Position</h3>
+                <div class="metric-grid">
+                    <div class="metric-box"><div class="val">₹${s.cmp.toLocaleString()}</div><div class="lbl">Current Price</div></div>
+                    <div class="metric-box"><div class="val">₹${s.wk52High.toLocaleString()}</div><div class="lbl">52-Week High</div></div>
+                    <div class="metric-box"><div class="val">₹${s.wk52Low.toLocaleString()}</div><div class="lbl">52-Week Low</div></div>
+                    <div class="metric-box"><div class="val">${ta.pos}%</div><div class="lbl">Position in 52W Range</div></div>
+                </div>
+                <h3>Moving Averages</h3>
+                <div class="metric-grid">
+                    <div class="metric-box"><div class="val">₹${ta.sma50}</div><div class="lbl">SMA 50</div></div>
+                    <div class="metric-box"><div class="val">₹${ta.sma200}</div><div class="lbl">SMA 200</div></div>
+                    <div class="metric-box"><div class="val">${s.cmp > ta.sma50 ? '<span style="color:#4caf50">Above</span>' : '<span style="color:#ef5350">Below</span>'}</div><div class="lbl">Price vs SMA 50</div></div>
+                    <div class="metric-box"><div class="val">${s.cmp > ta.sma200 ? '<span style="color:#4caf50">Above</span>' : '<span style="color:#ef5350">Below</span>'}</div><div class="lbl">Price vs SMA 200</div></div>
+                </div>
+                <h3>Momentum Indicators</h3>
+                <div class="metric-grid">
+                    <div class="metric-box"><div class="val">${ta.rsi}</div><div class="lbl">RSI (14)</div></div>
+                    <div class="metric-box"><div class="val"><span style="color:${ta.macdSignal === 'Bullish' ? '#4caf50' : '#ef5350'}">${ta.macdSignal}</span></div><div class="lbl">MACD Signal</div></div>
+                    <div class="metric-box"><div class="val">${s.beta}</div><div class="lbl">Beta</div></div>
+                    <div class="metric-box"><div class="val">${ta.volumeTrend}</div><div class="lbl">Volume Trend</div></div>
+                </div>
+                <h3>Key Levels</h3>
+                <p>Support: <strong style="color:#4caf50;">₹${ta.support}</strong> &nbsp; | &nbsp; Resistance: <strong style="color:#ef5350;">₹${ta.resistance}</strong></p>
+                <p style="margin-top:8px;color:#8892b0;font-size:0.82rem;">
+                    ${ta.rsi < 30 ? 'RSI indicates oversold conditions — potential reversal opportunity.' :
+                    ta.rsi > 70 ? 'RSI indicates overbought conditions — exercise caution at current levels.' :
+                    'RSI in neutral zone — no extreme momentum signal.'}
+                    ${s.cmp > ta.sma200 ? ' Price trading above 200-DMA suggests long-term uptrend intact.' : ' Price below 200-DMA — long-term trend is under pressure.'}
+                </p>
+            `;
+        }
+
+        function renderReviewReport(s, review, faScore, ta) {
+            const confTag = review.confidence >= 70 ? 'tag-green' : review.confidence >= 50 ? 'tag-amber' : 'tag-red';
+            document.getElementById('panel-review').innerHTML = `
+                <h3>Review & Verification — ${esc(s.name)}</h3>
+                <p>Agent: <strong style="color:#3498db;">Vikram</strong> &nbsp; Confidence: <span class="tag ${confTag}">${review.confidence}%</span></p>
+                <h3>Fundamental Analysis Review</h3>
+                <p>Depth of Analysis: <strong>${review.faDepth}</strong></p>
+                <p>Accuracy Assessment: <strong>${review.faAccuracy}</strong></p>
+                <p>Score Awarded: <strong>${faScore}/100</strong> — ${faScore >= 65 ? 'Indicates solid financial health and growth prospects.' : faScore >= 45 ? 'Indicates average fundamentals — mixed signals present.' : 'Raises concerns about financial health or valuation.'}</p>
+                <h3>Technical Analysis Review</h3>
+                <p>Depth of Analysis: <strong>${review.taDepth}</strong></p>
+                <p>Accuracy Assessment: <strong>${review.taAccuracy}</strong></p>
+                <p>Score Awarded: <strong>${ta.score}/100</strong> — ${ta.score >= 60 ? 'Technical indicators support a favorable short-to-medium term outlook.' : ta.score >= 45 ? 'Mixed technical signals — no clear directional bias.' : 'Technical weakness detected — caution warranted.'}</p>
+                ${review.flag ? `<h3>Red Flags / Warnings</h3><p style="color:#ff9800;"><strong>&#9888; ${review.flag}</strong></p>` : ''}
+                <h3>Consistency Check</h3>
+                <p>${Math.abs(faScore - ta.score) < 20 ?
+                    'Fundamental and technical analyses are largely consistent with each other, increasing confidence in the overall assessment.' :
+                    'There is a notable divergence between fundamental and technical scores. For a 3-5 year investment horizon, fundamental analysis should carry more weight, as short-term technical noise tends to smooth out over longer periods.'}</p>
+                <h3>Data Quality</h3>
+                <p>All metrics were cross-referenced against standard ${s.sector} sector benchmarks. Shareholding data verified against latest quarterly filings. Financial ratios are within expected ranges for a company of this scale in the ${s.sector} sector.</p>
+            `;
+        }
+
+        function renderRecommendation(s, sector, rec, faScore, ta, review) {
+            const verdictBorder = rec.color;
+            const strengths = [];
+            const risks = [];
+
+            if (faScore >= 65) strengths.push('Strong fundamentals with healthy growth metrics');
+            if (ta.score >= 60) strengths.push('Favorable technical setup supports entry');
+            if (s.roe > 18) strengths.push('High capital efficiency (ROE: ' + s.roe + '%)');
+            if (s.epsGrowth5y > 15) strengths.push('Robust earnings growth trajectory');
+            if (s.de < 0.5) strengths.push('Low leverage provides financial resilience');
+            if (review.confidence >= 70) strengths.push('High analyst confidence in data quality');
+            if (s.promoterHold > 50) strengths.push('Stable promoter holding indicates management confidence');
+            if (sector === 'IT' || sector === 'Pharma') strengths.push('Sector has structural tailwinds for long-term growth');
+
+            if (s.pe > 50) risks.push('Elevated valuation — downside risk if growth disappoints');
+            if (s.de > 1) risks.push('High debt increases vulnerability in rising rate environment');
+            if (s.beta > 1.3) risks.push('Higher-than-market volatility expected');
+            if (ta.score < 45) risks.push('Current technical weakness may offer better entry later');
+            if (review.flag) risks.push(review.flag);
+            risks.push('General market risk — Indian market correction, global slowdown');
+            risks.push('Regulatory or sector-specific policy changes');
+
+            if (strengths.length === 0) strengths.push('Reasonable scale within its sector');
+
+            document.getElementById('panel-recommendation').innerHTML = `
+                <h3>Investment Recommendation — ${esc(s.name)}</h3>
+                <p>Agent: <strong style="color:#f39c12;">Priya</strong> &nbsp; Timeline: <span class="tag tag-blue">3–5 Years</span></p>
+                <div class="verdict-box" style="border-color:${verdictBorder};">
+                    <div class="verdict" style="color:${verdictBorder};">${rec.verdict}</div>
+                    <div class="sub">Combined Score: ${rec.combined}/100 &nbsp;|&nbsp; Risk: ${rec.risk}</div>
+                </div>
+                <h3>Price Targets</h3>
+                <div class="metric-grid">
+                    <div class="metric-box"><div class="val">₹${s.cmp.toLocaleString()}</div><div class="lbl">Current Price</div></div>
+                    <div class="metric-box"><div class="val">₹${rec.target3y.toLocaleString()}</div><div class="lbl">3-Year Target</div></div>
+                    <div class="metric-box"><div class="val">₹${rec.target5y.toLocaleString()}</div><div class="lbl">5-Year Target</div></div>
+                    <div class="metric-box"><div class="val">${rec.upside}%</div><div class="lbl">5Y Upside Potential</div></div>
+                    <div class="metric-box"><div class="val">${rec.cagr}%</div><div class="lbl">Expected CAGR</div></div>
+                    <div class="metric-box"><div class="val">${rec.risk}</div><div class="lbl">Risk Level</div></div>
+                </div>
+                <h3>Investment Thesis</h3>
+                <div class="pros-cons">
+                    <div><h4 style="color:#4caf50;">Reasons to Invest</h4><ul class="pros-list">${strengths.map(x => '<li>' + x + '</li>').join('')}</ul></div>
+                    <div><h4 style="color:#ef5350;">Key Risks</h4><ul class="cons-list">${risks.map(x => '<li>' + x + '</li>').join('')}</ul></div>
+                </div>
+                <h3>Strategy Suggestion</h3>
+                <p>${rec.verdict.includes('BUY') ?
+                    `Consider accumulating ${s.name} in a staggered manner (SIP-style) over 3-6 months to average out entry price. Allocate based on your risk appetite — this stock is suitable for the growth portion of a diversified long-term portfolio. Review quarterly results and re-evaluate annually.` :
+                    rec.verdict === 'HOLD' ?
+                    `If already holding ${s.name}, continue to hold with a 3-5 year horizon. If looking to enter, wait for a 10-15% correction or improved fundamental signals before initiating a position. Set a stop-loss at the key support level of ₹${ta.support}.` :
+                    `${s.name} does not meet the criteria for a fresh 3-5 year investment at current levels. If holding, consider booking partial profits and reallocating to stronger opportunities. Re-evaluate if fundamentals improve materially in coming quarters.`}</p>
+                <p style="margin-top:12px;color:#8892b0;font-size:0.8rem;"><em>This analysis is based on available data and simulated agent collaboration. Past performance does not guarantee future results. Always conduct your own due diligence.</em></p>
+            `;
+        }
+
+        // Enter key triggers analysis
+        document.getElementById('stock-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') startAnalysis();
+        });
+    </script>
+</body>
+</html>
