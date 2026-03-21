@@ -426,7 +426,12 @@
 
       <div class="io-bar">
         <button class="btn btn-secondary btn-small" onclick="exportCSV()">Export CSV</button>
-        <button class="btn btn-secondary btn-small" onclick="document.getElementById('csvImport').click()">Import CSV</button>
+        <span style="color:#555; font-size:0.8rem; padding:0 0.3rem;">|</span>
+        <span style="color:#888; font-size:0.8rem;">Import Tradebook:</span>
+        <button class="btn btn-secondary btn-small" onclick="triggerImport('Zerodha')">Zerodha</button>
+        <button class="btn btn-secondary btn-small" onclick="triggerImport('Upstox')">Upstox</button>
+        <button class="btn btn-secondary btn-small" onclick="triggerImport('Groww')">Groww</button>
+        <button class="btn btn-secondary btn-small" onclick="triggerImport('Generic')">Generic CSV</button>
         <input type="file" id="csvImport" accept=".csv" style="display:none" onchange="importCSV(event)">
         <button class="btn btn-danger btn-small" onclick="clearAllData()" style="margin-left: auto;">Clear All Data</button>
       </div>
@@ -891,6 +896,64 @@
     }
 
     // ── CSV Import ──
+    let importBroker = 'Generic';
+
+    function triggerImport(broker) {
+      importBroker = broker;
+      document.getElementById('csvImport').click();
+    }
+
+    function parseCSVLine(line) {
+      // Handle quoted fields with commas inside
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function normalizeDate(dateStr) {
+      // Try YYYY-MM-DD (already correct)
+      if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.substring(0, 10);
+      // Try DD-MM-YYYY or DD/MM/YYYY
+      const m = dateStr.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      return null;
+    }
+
+    function findHeaderRow(lines) {
+      // Find the row that contains known column headers
+      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+        const lower = lines[i].toLowerCase();
+        if (lower.includes('trade_date') || lower.includes('tradingsymbol') ||
+            lower.includes('trade_type') || lower.includes('symbol') ||
+            (lower.includes('date') && lower.includes('quantity') && lower.includes('price'))) {
+          return i;
+        }
+      }
+      return 0; // fallback: assume first row is header
+    }
+
+    function buildColumnMap(headerParts) {
+      // Map header names to indices (case-insensitive)
+      const map = {};
+      headerParts.forEach((h, i) => {
+        map[h.toLowerCase().replace(/[\s"]/g, '')] = i;
+      });
+      return map;
+    }
+
     function importCSV(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -900,34 +963,198 @@
         const lines = e.target.result.split('\n').filter(l => l.trim());
         let imported = 0;
 
-        // Skip header
-        for (let i = 1; i < lines.length; i++) {
-          const parts = lines[i].split(',').map(s => s.trim());
-          if (parts.length < 6) continue;
-
-          const [date, stock, type, qty, price, broker] = parts;
-          if (!date || !stock || !type) continue;
-
-          transactions.push({
-            id: Date.now() + Math.random() + i,
-            stock: stock.toUpperCase(),
-            date,
-            type: type.toUpperCase(),
-            qty: parseFloat(qty) || 0,
-            price: parseFloat(price) || 0,
-            broker: broker || 'Zerodha'
-          });
-          imported++;
+        if (importBroker === 'Zerodha') {
+          imported = importZerodha(lines);
+        } else if (importBroker === 'Upstox') {
+          imported = importUpstox(lines);
+        } else if (importBroker === 'Groww') {
+          imported = importGroww(lines);
+        } else {
+          imported = importGeneric(lines);
         }
 
         transactions.sort((a, b) => a.date.localeCompare(b.date));
         save();
         renderTransactions();
         updateStockList();
-        showToast(`Imported ${imported} transactions`);
+        showToast(`Imported ${imported} transactions from ${importBroker}`);
         event.target.value = '';
       };
       reader.readAsText(file);
+    }
+
+    // ── Zerodha Tradebook ──
+    // Columns: trade_date, tradingsymbol, exchange, segment, trade_type, quantity, price, ...
+    // Has metadata rows before header. trade_type is lowercase "buy"/"sell".
+    // Equity segment = "EQ". We only import EQ trades for stock XIRR.
+    function importZerodha(lines) {
+      const headerIdx = findHeaderRow(lines);
+      const headerParts = parseCSVLine(lines[headerIdx]);
+      const col = buildColumnMap(headerParts);
+
+      // Find column indices
+      const iDate = col['trade_date'] ?? col['tradingdate'] ?? col['date'] ?? -1;
+      const iSymbol = col['tradingsymbol'] ?? col['symbol'] ?? col['scrip'] ?? -1;
+      const iSegment = col['segment'] ?? -1;
+      const iType = col['trade_type'] ?? col['tradetype'] ?? col['type'] ?? -1;
+      const iQty = col['quantity'] ?? col['qty'] ?? -1;
+      const iPrice = col['price'] ?? col['tradeprice'] ?? col['avg.price'] ?? -1;
+
+      if (iDate === -1 || iSymbol === -1 || iType === -1) {
+        showToast('Could not detect Zerodha columns. Check file format.');
+        return 0;
+      }
+
+      let count = 0;
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const parts = parseCSVLine(lines[i]);
+        if (parts.length < 5) continue;
+
+        // Only import equity trades (skip F&O, currency, commodity)
+        const segment = iSegment !== -1 ? parts[iSegment]?.toUpperCase() : 'EQ';
+        if (segment && segment !== 'EQ') continue;
+
+        const dateStr = normalizeDate(parts[iDate] || '');
+        const symbol = (parts[iSymbol] || '').toUpperCase().replace(/-EQ$/, '');
+        const tradeType = (parts[iType] || '').toUpperCase();
+        const qty = parseFloat(parts[iQty]) || 0;
+        const price = parseFloat(parts[iPrice]) || 0;
+
+        if (!dateStr || !symbol || !tradeType || qty <= 0 || price <= 0) continue;
+        if (tradeType !== 'BUY' && tradeType !== 'SELL') continue;
+
+        transactions.push({
+          id: Date.now() + Math.random() + i,
+          stock: symbol, date: dateStr, type: tradeType,
+          qty, price, broker: 'Zerodha'
+        });
+        count++;
+      }
+      return count;
+    }
+
+    // ── Upstox Tradebook ──
+    // Common columns: Date, Exchange, Symbol/Scrip, Segment, Trade Type/Transaction Type, Quantity, Price, ...
+    // Trade Type: "BUY"/"SELL" or "B"/"S"
+    function importUpstox(lines) {
+      const headerIdx = findHeaderRow(lines);
+      const headerParts = parseCSVLine(lines[headerIdx]);
+      const col = buildColumnMap(headerParts);
+
+      const iDate = col['date'] ?? col['trade_date'] ?? col['orderdate'] ?? col['tradedate'] ?? -1;
+      const iSymbol = col['symbol'] ?? col['scrip'] ?? col['tradingsymbol'] ?? col['scripname'] ?? col['stock'] ?? -1;
+      const iSegment = col['segment'] ?? -1;
+      const iType = col['tradetype'] ?? col['trade_type'] ?? col['transactiontype'] ?? col['type'] ?? col['side'] ?? -1;
+      const iQty = col['quantity'] ?? col['qty'] ?? col['tradedqty'] ?? -1;
+      const iPrice = col['price'] ?? col['tradeprice'] ?? col['avg.price'] ?? col['avgprice'] ?? -1;
+
+      if (iDate === -1 || iSymbol === -1 || iType === -1) {
+        showToast('Could not detect Upstox columns. Check file format.');
+        return 0;
+      }
+
+      let count = 0;
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const parts = parseCSVLine(lines[i]);
+        if (parts.length < 4) continue;
+
+        const segment = iSegment !== -1 ? parts[iSegment]?.toUpperCase() : 'EQ';
+        if (segment && !['EQ', 'EQUITY', 'NSE_EQ', 'BSE_EQ', ''].includes(segment)) continue;
+
+        const dateStr = normalizeDate(parts[iDate] || '');
+        const symbol = (parts[iSymbol] || '').toUpperCase().replace(/-EQ$/, '');
+        let tradeType = (parts[iType] || '').toUpperCase();
+        if (tradeType === 'B') tradeType = 'BUY';
+        if (tradeType === 'S') tradeType = 'SELL';
+        const qty = parseFloat(parts[iQty]) || 0;
+        const price = parseFloat(parts[iPrice]) || 0;
+
+        if (!dateStr || !symbol || !tradeType || qty <= 0 || price <= 0) continue;
+        if (tradeType !== 'BUY' && tradeType !== 'SELL') continue;
+
+        transactions.push({
+          id: Date.now() + Math.random() + i,
+          stock: symbol, date: dateStr, type: tradeType,
+          qty, price, broker: 'Upstox'
+        });
+        count++;
+      }
+      return count;
+    }
+
+    // ── Groww Tradebook ──
+    // Common columns: Symbol, Trade Date, Trade Type, Quantity, Trade Price, Exchange, ...
+    // Or: Stock Name, Date, Transaction Type, Shares, Price, ...
+    function importGroww(lines) {
+      const headerIdx = findHeaderRow(lines);
+      const headerParts = parseCSVLine(lines[headerIdx]);
+      const col = buildColumnMap(headerParts);
+
+      const iDate = col['tradedate'] ?? col['trade_date'] ?? col['date'] ?? col['orderdate'] ?? -1;
+      const iSymbol = col['symbol'] ?? col['scrip'] ?? col['tradingsymbol'] ?? col['stockname'] ?? col['stock'] ?? col['scripname'] ?? -1;
+      const iType = col['tradetype'] ?? col['trade_type'] ?? col['transactiontype'] ?? col['type'] ?? col['side'] ?? -1;
+      const iQty = col['quantity'] ?? col['qty'] ?? col['shares'] ?? col['tradedqty'] ?? -1;
+      const iPrice = col['tradeprice'] ?? col['price'] ?? col['avg.price'] ?? col['avgprice'] ?? col['averageprice'] ?? -1;
+
+      if (iDate === -1 || iSymbol === -1 || iType === -1) {
+        showToast('Could not detect Groww columns. Check file format.');
+        return 0;
+      }
+
+      let count = 0;
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const parts = parseCSVLine(lines[i]);
+        if (parts.length < 4) continue;
+
+        const dateStr = normalizeDate(parts[iDate] || '');
+        const symbol = (parts[iSymbol] || '').toUpperCase().replace(/-EQ$/, '');
+        let tradeType = (parts[iType] || '').toUpperCase();
+        if (tradeType === 'B') tradeType = 'BUY';
+        if (tradeType === 'S') tradeType = 'SELL';
+        const qty = parseFloat(parts[iQty]) || 0;
+        const price = parseFloat(parts[iPrice]) || 0;
+
+        if (!dateStr || !symbol || !tradeType || qty <= 0 || price <= 0) continue;
+        if (tradeType !== 'BUY' && tradeType !== 'SELL') continue;
+
+        transactions.push({
+          id: Date.now() + Math.random() + i,
+          stock: symbol, date: dateStr, type: tradeType,
+          qty, price, broker: 'Groww'
+        });
+        count++;
+      }
+      return count;
+    }
+
+    // ── Generic CSV (app's own format) ──
+    // Columns: Date, Stock, Type, Quantity, Price, Broker
+    function importGeneric(lines) {
+      const headerIdx = findHeaderRow(lines);
+      let count = 0;
+
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        const parts = parseCSVLine(lines[i]);
+        if (parts.length < 6) continue;
+
+        const [date, stock, type, qty, price, broker] = parts;
+        if (!date || !stock || !type) continue;
+
+        const dateStr = normalizeDate(date);
+        if (!dateStr) continue;
+
+        transactions.push({
+          id: Date.now() + Math.random() + i,
+          stock: stock.toUpperCase(),
+          date: dateStr,
+          type: type.toUpperCase(),
+          qty: parseFloat(qty) || 0,
+          price: parseFloat(price) || 0,
+          broker: broker || 'Zerodha'
+        });
+        count++;
+      }
+      return count;
     }
 
     // ── Clear All ──
