@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio XIRR Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', sans-serif;
+      color: #eee;
+      padding: 1rem;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      color: #e94560;
+      margin-bottom: 0.3rem;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 2px solid #16213e;
+      padding-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 0.6rem 1.2rem;
+      background: #16213e;
+      border: none;
+      color: #aaa;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: #0f3460;
+      color: #e94560;
+      font-weight: 600;
+    }
+
+    .tab-btn:hover { color: #fff; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Forms */
+    .form-card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-card h2 {
+      color: #e94560;
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 0.8rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      flex: 1;
+      min-width: 130px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-group input, .form-group select {
+      padding: 0.55rem 0.7rem;
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      color: #eee;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: #e94560;
+    }
+
+    select option { background: #1a1a2e; }
+
+    .btn {
+      padding: 0.55rem 1.2rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #e94560;
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #d63851; }
+
+    .btn-secondary {
+      background: #0f3460;
+      color: #ccc;
+    }
+
+    .btn-secondary:hover { background: #1a4a8a; color: #fff; }
+
+    .btn-danger {
+      background: transparent;
+      color: #e94560;
+      border: 1px solid #e94560;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-danger:hover { background: #e94560; color: #fff; }
+
+    .btn-small {
+      padding: 0.3rem 0.7rem;
+      font-size: 0.8rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th {
+      background: #0f3460;
+      color: #e94560;
+      padding: 0.65rem 0.7rem;
+      text-align: left;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+
+    td {
+      padding: 0.55rem 0.7rem;
+      border-bottom: 1px solid #1a1a2e;
+      white-space: nowrap;
+    }
+
+    tr:nth-child(even) { background: rgba(15, 52, 96, 0.3); }
+    tr:hover { background: rgba(233, 69, 96, 0.08); }
+
+    /* XIRR Results */
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .result-card {
+      background: #16213e;
+      border-radius: 10px;
+      padding: 1.2rem;
+      border-left: 4px solid #0f3460;
+    }
+
+    .result-card.portfolio {
+      border-left-color: #e94560;
+      grid-column: 1 / -1;
+    }
+
+    .result-card .stock-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 0.1rem;
+    }
+
+    .result-card .broker-tag {
+      font-size: 0.72rem;
+      color: #888;
+      margin-bottom: 0.6rem;
+    }
+
+    .result-card .xirr-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .result-card .xirr-value.positive { color: #2ecc71; }
+    .result-card .xirr-value.negative { color: #e94560; }
+    .result-card .xirr-value.na { color: #888; }
+
+    .result-card .meta {
+      font-size: 0.78rem;
+      color: #888;
+      margin-top: 0.4rem;
+      line-height: 1.5;
+    }
+
+    /* CMP Section */
+    .cmp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .cmp-item {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      background: #1a1a2e;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+    }
+
+    .cmp-item .info {
+      flex: 1;
+    }
+
+    .cmp-item .info .name {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .cmp-item .info .holding {
+      font-size: 0.75rem;
+      color: #888;
+    }
+
+    .cmp-item input {
+      width: 100px;
+      padding: 0.45rem 0.6rem;
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      color: #eee;
+      font-size: 0.9rem;
+      text-align: right;
+      outline: none;
+    }
+
+    .cmp-item input:focus { border-color: #e94560; }
+
+    /* Broker filter pills */
+    .filter-bar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-bar span {
+      font-size: 0.8rem;
+      color: #888;
+    }
+
+    .pill {
+      padding: 0.3rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      border: 1px solid #0f3460;
+      background: transparent;
+      color: #aaa;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .pill.active {
+      background: #0f3460;
+      color: #e94560;
+      border-color: #e94560;
+    }
+
+    .pill:hover { color: #fff; }
+
+    /* Import/Export */
+    .io-bar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      color: #555;
+      padding: 3rem 1rem;
+      font-size: 0.95rem;
+    }
+
+    .empty-state .icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #0f3460;
+      color: #fff;
+      padding: 0.7rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      transition: transform 0.3s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      h1 { font-size: 1.4rem; }
+      .form-group { min-width: 100%; }
+      .form-row { gap: 0.5rem; }
+      .result-card .xirr-value { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Portfolio XIRR Calculator</h1>
+    <p class="subtitle">Track returns across Zerodha, Upstox & Groww</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="transactions">Transactions</button>
+      <button class="tab-btn" data-tab="cmp">Current Prices</button>
+      <button class="tab-btn" data-tab="results">XIRR Results</button>
+    </div>
+
+    <!-- Tab 1: Transactions -->
+    <div id="tab-transactions" class="tab-content active">
+      <div class="form-card">
+        <h2>Add Transaction</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Stock Name</label>
+            <input type="text" id="txnStock" placeholder="e.g. RELIANCE" list="stock-list">
+            <datalist id="stock-list"></datalist>
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="txnDate">
+          </div>
+          <div class="form-group">
+            <label>Type</label>
+            <select id="txnType">
+              <option value="BUY">Buy</option>
+              <option value="SELL">Sell</option>
+              <option value="DIVIDEND">Dividend</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Quantity</label>
+            <input type="number" id="txnQty" placeholder="0" min="0" step="1">
+          </div>
+          <div class="form-group">
+            <label>Price per Share</label>
+            <input type="number" id="txnPrice" placeholder="0.00" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Broker</label>
+            <select id="txnBroker">
+              <option value="Zerodha">Zerodha</option>
+              <option value="Upstox">Upstox</option>
+              <option value="Groww">Groww</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex: 0;">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" onclick="addTransaction()">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="io-bar">
+        <button class="btn btn-secondary btn-small" onclick="exportCSV()">Export CSV</button>
+        <button class="btn btn-secondary btn-small" onclick="document.getElementById('csvImport').click()">Import CSV</button>
+        <input type="file" id="csvImport" accept=".csv" style="display:none" onchange="importCSV(event)">
+        <button class="btn btn-danger btn-small" onclick="clearAllData()" style="margin-left: auto;">Clear All Data</button>
+      </div>
+
+      <div class="filter-bar">
+        <span>Filter:</span>
+        <button class="pill active" data-filter="All" onclick="setFilter('All')">All</button>
+        <button class="pill" data-filter="Zerodha" onclick="setFilter('Zerodha')">Zerodha</button>
+        <button class="pill" data-filter="Upstox" onclick="setFilter('Upstox')">Upstox</button>
+        <button class="pill" data-filter="Groww" onclick="setFilter('Groww')">Groww</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Stock</th>
+              <th>Type</th>
+              <th>Qty</th>
+              <th>Price</th>
+              <th>Amount</th>
+              <th>Broker</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="txnTableBody"></tbody>
+        </table>
+        <div id="txnEmpty" class="empty-state">
+          <div class="icon">+</div>
+          Add your first transaction above to get started
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Current Market Prices -->
+    <div id="tab-cmp" class="tab-content">
+      <div class="form-card">
+        <h2>Enter Current Market Prices</h2>
+        <p style="color:#888; font-size:0.85rem; margin-bottom:1rem;">
+          Set today's price for each stock you hold. This is used as the "sell" value for XIRR on open positions.
+        </p>
+        <div id="cmpGrid" class="cmp-grid"></div>
+        <div id="cmpEmpty" class="empty-state">
+          <div class="icon">~</div>
+          No open holdings found. Add buy transactions first.
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Results -->
+    <div id="tab-results" class="tab-content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+        <h2 style="color:#e94560; font-size:1.1rem;">XIRR Results</h2>
+        <button class="btn btn-primary" onclick="calculateAll()">Calculate XIRR</button>
+      </div>
+
+      <div class="filter-bar">
+        <span>View:</span>
+        <button class="pill active" data-rfilter="All" onclick="setResultFilter('All')">All</button>
+        <button class="pill" data-rfilter="Zerodha" onclick="setResultFilter('Zerodha')">Zerodha</button>
+        <button class="pill" data-rfilter="Upstox" onclick="setResultFilter('Upstox')">Upstox</button>
+        <button class="pill" data-rfilter="Groww" onclick="setResultFilter('Groww')">Groww</button>
+      </div>
+
+      <div id="resultsGrid" class="results-grid"></div>
+      <div id="resultsEmpty" class="empty-state">
+        <div class="icon">=</div>
+        Click "Calculate XIRR" to see your returns
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ── State ──
+    let transactions = JSON.parse(localStorage.getItem('xirr_transactions') || '[]');
+    let cmpPrices = JSON.parse(localStorage.getItem('xirr_cmp') || '{}');
+    let currentFilter = 'All';
+    let currentResultFilter = 'All';
+
+    // ── Persistence ──
+    function save() {
+      localStorage.setItem('xirr_transactions', JSON.stringify(transactions));
+      localStorage.setItem('xirr_cmp', JSON.stringify(cmpPrices));
+    }
+
+    // ── Toast ──
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ── Tabs ──
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'cmp') renderCMP();
+        if (btn.dataset.tab === 'results') calculateAll();
+      });
+    });
+
+    // ── Add Transaction ──
+    function addTransaction() {
+      const stock = document.getElementById('txnStock').value.trim().toUpperCase();
+      const date = document.getElementById('txnDate').value;
+      const type = document.getElementById('txnType').value;
+      const qty = parseFloat(document.getElementById('txnQty').value);
+      const price = parseFloat(document.getElementById('txnPrice').value);
+      const broker = document.getElementById('txnBroker').value;
+
+      if (!stock) return showToast('Enter stock name');
+      if (!date) return showToast('Select a date');
+      if (type !== 'DIVIDEND' && (!qty || qty <= 0)) return showToast('Enter valid quantity');
+      if (!price || price < 0) return showToast('Enter valid price');
+
+      const txn = {
+        id: Date.now() + Math.random(),
+        stock, date, type,
+        qty: type === 'DIVIDEND' ? 0 : qty,
+        price, broker
+      };
+
+      transactions.push(txn);
+      transactions.sort((a, b) => a.date.localeCompare(b.date));
+      save();
+      renderTransactions();
+      updateStockList();
+
+      // Clear inputs except broker
+      document.getElementById('txnStock').value = '';
+      document.getElementById('txnQty').value = '';
+      document.getElementById('txnPrice').value = '';
+      showToast('Transaction added');
+    }
+
+    function deleteTransaction(id) {
+      transactions = transactions.filter(t => t.id !== id);
+      save();
+      renderTransactions();
+    }
+
+    // ── Render Transactions ──
+    function renderTransactions() {
+      const tbody = document.getElementById('txnTableBody');
+      const filtered = currentFilter === 'All'
+        ? transactions
+        : transactions.filter(t => t.broker === currentFilter);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        document.getElementById('txnEmpty').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('txnEmpty').style.display = 'none';
+
+      tbody.innerHTML = filtered.map(t => {
+        const amount = t.type === 'DIVIDEND'
+          ? t.price
+          : t.qty * t.price;
+        const typeColor = t.type === 'BUY' ? '#e94560' : t.type === 'SELL' ? '#2ecc71' : '#f39c12';
+        return `<tr>
+          <td>${formatDate(t.date)}</td>
+          <td><strong>${t.stock}</strong></td>
+          <td style="color:${typeColor}">${t.type}</td>
+          <td>${t.type === 'DIVIDEND' ? '-' : t.qty}</td>
+          <td>${formatCurrency(t.price)}</td>
+          <td>${formatCurrency(amount)}</td>
+          <td>${t.broker}</td>
+          <td><button class="btn btn-danger" onclick="deleteTransaction(${t.id})">x</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('[data-filter]').forEach(p =>
+        p.classList.toggle('active', p.dataset.filter === f));
+      renderTransactions();
+    }
+
+    // ── Stock datalist ──
+    function updateStockList() {
+      const stocks = [...new Set(transactions.map(t => t.stock))];
+      document.getElementById('stock-list').innerHTML =
+        stocks.map(s => `<option value="${s}">`).join('');
+    }
+
+    // ── Current Market Prices ──
+    function renderCMP() {
+      const holdings = getHoldings();
+      const grid = document.getElementById('cmpGrid');
+      const empty = document.getElementById('cmpEmpty');
+
+      if (Object.keys(holdings).length === 0) {
+        grid.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+      }
+
+      empty.style.display = 'none';
+
+      grid.innerHTML = Object.entries(holdings).map(([key, h]) => {
+        const saved = cmpPrices[key] || '';
+        return `<div class="cmp-item">
+          <div class="info">
+            <div class="name">${h.stock}</div>
+            <div class="holding">${h.qty} shares via ${h.broker}</div>
+          </div>
+          <input type="number" placeholder="CMP" value="${saved}"
+            onchange="setCMP('${key}', this.value)"
+            oninput="setCMP('${key}', this.value)">
+        </div>`;
+      }).join('');
+    }
+
+    function setCMP(key, val) {
+      cmpPrices[key] = parseFloat(val) || 0;
+      save();
+    }
+
+    // ── Holdings calc ──
+    function getHoldings() {
+      const map = {};
+      transactions.forEach(t => {
+        if (t.type === 'DIVIDEND') return;
+        const key = t.stock + '|' + t.broker;
+        if (!map[key]) map[key] = { stock: t.stock, broker: t.broker, qty: 0 };
+        map[key].qty += t.type === 'BUY' ? t.qty : -t.qty;
+      });
+      // Only stocks with positive holdings
+      Object.keys(map).forEach(k => {
+        if (map[k].qty <= 0.0001) delete map[k];
+      });
+      return map;
+    }
+
+    // ── XIRR Calculation ──
+    // Newton-Raphson method
+    function calcXIRR(cashflows) {
+      // cashflows: [{date: Date, amount: number}]
+      // amount: negative = outflow (buy), positive = inflow (sell/dividend/current value)
+      if (cashflows.length < 2) return null;
+
+      const days = cashflows.map(cf => (cf.date - cashflows[0].date) / (365.25 * 86400000));
+
+      function npv(rate) {
+        return cashflows.reduce((sum, cf, i) =>
+          sum + cf.amount / Math.pow(1 + rate, days[i]), 0);
+      }
+
+      function dnpv(rate) {
+        return cashflows.reduce((sum, cf, i) =>
+          sum + (-days[i] * cf.amount) / Math.pow(1 + rate, days[i] + 1), 0);
+      }
+
+      let rate = 0.1;
+      for (let iter = 0; iter < 1000; iter++) {
+        const n = npv(rate);
+        const dn = dnpv(rate);
+        if (Math.abs(dn) < 1e-14) break;
+        const newRate = rate - n / dn;
+        if (Math.abs(newRate - rate) < 1e-9) return newRate;
+        rate = newRate;
+        // Guard against divergence
+        if (rate < -0.999) rate = -0.999;
+        if (rate > 100) rate = 10;
+      }
+
+      // Verify convergence
+      if (Math.abs(npv(rate)) < 0.01) return rate;
+      return null;
+    }
+
+    function calculateAll() {
+      const holdings = getHoldings();
+      const today = new Date();
+      const resultsGrid = document.getElementById('resultsGrid');
+      const resultsEmpty = document.getElementById('resultsEmpty');
+
+      // Group transactions by stock+broker
+      const groups = {};
+      transactions.forEach(t => {
+        const key = t.stock + '|' + t.broker;
+        if (!groups[key]) groups[key] = { stock: t.stock, broker: t.broker, txns: [] };
+        groups[key].txns.push(t);
+      });
+
+      // Also add groups that only have fully sold positions
+      const results = [];
+      let portfolioCashflows = [];
+
+      Object.entries(groups).forEach(([key, g]) => {
+        const cashflows = [];
+
+        g.txns.forEach(t => {
+          const d = new Date(t.date);
+          if (t.type === 'BUY') {
+            cashflows.push({ date: d, amount: -(t.qty * t.price) });
+          } else if (t.type === 'SELL') {
+            cashflows.push({ date: d, amount: t.qty * t.price });
+          } else if (t.type === 'DIVIDEND') {
+            cashflows.push({ date: d, amount: t.price });
+          }
+        });
+
+        // If there's an open holding, add current value as inflow
+        const holdingQty = holdings[key]?.qty || 0;
+        if (holdingQty > 0) {
+          const cmp = cmpPrices[key] || 0;
+          if (cmp > 0) {
+            cashflows.push({ date: today, amount: holdingQty * cmp });
+          } else {
+            results.push({
+              stock: g.stock, broker: g.broker, xirr: null,
+              invested: cashflows.filter(c => c.amount < 0).reduce((s, c) => s + Math.abs(c.amount), 0),
+              currentVal: 0, holdingQty, needsCMP: true
+            });
+            // Still add to portfolio cashflows
+            portfolioCashflows.push(...cashflows);
+            return;
+          }
+        }
+
+        if (cashflows.length < 2) {
+          results.push({
+            stock: g.stock, broker: g.broker, xirr: null,
+            invested: 0, currentVal: 0, holdingQty: 0
+          });
+          return;
+        }
+
+        const xirr = calcXIRR(cashflows);
+        const invested = cashflows.filter(c => c.amount < 0).reduce((s, c) => s + Math.abs(c.amount), 0);
+        const currentVal = holdingQty > 0 ? holdingQty * (cmpPrices[key] || 0) : 0;
+
+        results.push({
+          stock: g.stock, broker: g.broker, xirr,
+          invested, currentVal, holdingQty
+        });
+
+        portfolioCashflows.push(...cashflows);
+      });
+
+      // Portfolio XIRR
+      let portfolioXIRR = null;
+      if (portfolioCashflows.length >= 2) {
+        portfolioCashflows.sort((a, b) => a.date - b.date);
+        portfolioXIRR = calcXIRR(portfolioCashflows);
+      }
+
+      // Filter results by broker
+      const filtered = currentResultFilter === 'All'
+        ? results
+        : results.filter(r => r.broker === currentResultFilter);
+
+      // Portfolio XIRR for filtered view
+      let filteredPortfolioXIRR = portfolioXIRR;
+      if (currentResultFilter !== 'All') {
+        const filteredCF = [];
+        Object.entries(groups).forEach(([key, g]) => {
+          if (g.broker !== currentResultFilter) return;
+          g.txns.forEach(t => {
+            const d = new Date(t.date);
+            if (t.type === 'BUY') filteredCF.push({ date: d, amount: -(t.qty * t.price) });
+            else if (t.type === 'SELL') filteredCF.push({ date: d, amount: t.qty * t.price });
+            else if (t.type === 'DIVIDEND') filteredCF.push({ date: d, amount: t.price });
+          });
+          const hq = holdings[key]?.qty || 0;
+          const cmp = cmpPrices[key] || 0;
+          if (hq > 0 && cmp > 0) {
+            filteredCF.push({ date: today, amount: hq * cmp });
+          }
+        });
+        filteredCF.sort((a, b) => a.date - b.date);
+        filteredPortfolioXIRR = filteredCF.length >= 2 ? calcXIRR(filteredCF) : null;
+      }
+
+      if (filtered.length === 0 && portfolioCashflows.length === 0) {
+        resultsGrid.innerHTML = '';
+        resultsEmpty.style.display = 'block';
+        return;
+      }
+
+      resultsEmpty.style.display = 'none';
+
+      // Compute total invested and current value for portfolio card
+      const totalInvested = filtered.reduce((s, r) => s + r.invested, 0);
+      const totalCurrent = filtered.reduce((s, r) => s + r.currentVal, 0);
+
+      let html = '';
+
+      // Portfolio card
+      const pfLabel = currentResultFilter === 'All' ? 'Overall Portfolio' : currentResultFilter + ' Portfolio';
+      html += renderResultCard(pfLabel, '', filteredPortfolioXIRR, totalInvested, totalCurrent, true);
+
+      // Stock cards sorted by XIRR descending
+      filtered.sort((a, b) => {
+        if (a.xirr === null && b.xirr === null) return 0;
+        if (a.xirr === null) return 1;
+        if (b.xirr === null) return -1;
+        return b.xirr - a.xirr;
+      });
+
+      filtered.forEach(r => {
+        const note = r.needsCMP ? 'Set current price in "Current Prices" tab' : '';
+        html += renderResultCard(r.stock, r.broker, r.xirr, r.invested, r.currentVal, false, note, r.holdingQty);
+      });
+
+      resultsGrid.innerHTML = html;
+    }
+
+    function renderResultCard(name, broker, xirr, invested, currentVal, isPortfolio, note, holdingQty) {
+      const xirrStr = xirr !== null
+        ? (xirr * 100).toFixed(2) + '%'
+        : 'N/A';
+      const xirrClass = xirr === null ? 'na' : (xirr >= 0 ? 'positive' : 'negative');
+
+      return `<div class="result-card ${isPortfolio ? 'portfolio' : ''}">
+        <div class="stock-name">${name}</div>
+        ${broker ? `<div class="broker-tag">${broker}</div>` : '<div class="broker-tag">Across all brokers</div>'}
+        <div class="xirr-value ${xirrClass}">${xirrStr}</div>
+        <div class="meta">
+          ${invested ? 'Invested: ' + formatCurrency(invested) : ''}
+          ${currentVal ? ' &middot; Current: ' + formatCurrency(currentVal) : ''}
+          ${holdingQty ? ' &middot; Holding: ' + holdingQty + ' shares' : ''}
+          ${note ? '<br><em style="color:#f39c12">' + note + '</em>' : ''}
+        </div>
+      </div>`;
+    }
+
+    function setResultFilter(f) {
+      currentResultFilter = f;
+      document.querySelectorAll('[data-rfilter]').forEach(p =>
+        p.classList.toggle('active', p.dataset.rfilter === f));
+      calculateAll();
+    }
+
+    // ── CSV Export ──
+    function exportCSV() {
+      if (transactions.length === 0) return showToast('No transactions to export');
+      const header = 'Date,Stock,Type,Quantity,Price,Broker';
+      const rows = transactions.map(t =>
+        `${t.date},${t.stock},${t.type},${t.qty},${t.price},${t.broker}`
+      );
+      const csv = [header, ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'portfolio_transactions.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    }
+
+    // ── CSV Import ──
+    function importCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const lines = e.target.result.split('\n').filter(l => l.trim());
+        let imported = 0;
+
+        // Skip header
+        for (let i = 1; i < lines.length; i++) {
+          const parts = lines[i].split(',').map(s => s.trim());
+          if (parts.length < 6) continue;
+
+          const [date, stock, type, qty, price, broker] = parts;
+          if (!date || !stock || !type) continue;
+
+          transactions.push({
+            id: Date.now() + Math.random() + i,
+            stock: stock.toUpperCase(),
+            date,
+            type: type.toUpperCase(),
+            qty: parseFloat(qty) || 0,
+            price: parseFloat(price) || 0,
+            broker: broker || 'Zerodha'
+          });
+          imported++;
+        }
+
+        transactions.sort((a, b) => a.date.localeCompare(b.date));
+        save();
+        renderTransactions();
+        updateStockList();
+        showToast(`Imported ${imported} transactions`);
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ── Clear All ──
+    function clearAllData() {
+      if (!confirm('Delete all transactions and prices? This cannot be undone.')) return;
+      transactions = [];
+      cmpPrices = {};
+      save();
+      renderTransactions();
+      document.getElementById('resultsGrid').innerHTML = '';
+      document.getElementById('resultsEmpty').style.display = 'block';
+      showToast('All data cleared');
+    }
+
+    // ── Formatters ──
+    function formatCurrency(n) {
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 2
+      }).format(n);
+    }
+
+    function formatDate(d) {
+      const [y, m, day] = d.split('-');
+      return `${day}/${m}/${y}`;
+    }
+
+    // ── Init ──
+    document.getElementById('txnDate').valueAsDate = new Date();
+    renderTransactions();
+    updateStockList();
+  </script>
+</body>
+</html>
