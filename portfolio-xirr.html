@@ -1773,7 +1773,11 @@ const CORS_PROXIES = [
 ];
 
 // Skip indices and non-equity symbols
-const SKIP_SYMBOLS = new Set(['NIFTY', 'BANKNIFTY', 'NIFTY50', 'SENSEX']);
+const SKIP_SYMBOLS = new Set(['NIFTY', 'BANKNIFTY', 'NIFTY50', 'SENSEX',
+  // ETFs — screener.in doesn't display current prices for ETFs
+  'GOLDIETF', 'GOLDBEES', 'SILVERBEES', 'BANKBEES', 'PSUBNKBEES', 'NIFTYBEES',
+  'JUNIORBEES', 'CPSEETF', 'CPSEETFGROWTH', 'LIQUIDBEES', 'SETFNIF50', 'N100',
+  'ITETF', 'HABORETF', 'MON100', 'INDIGRID']);
 
 // Known ticker renames / aliases that Screener.in won't resolve via search
 const TICKER_ALIASES = {
@@ -1790,6 +1794,9 @@ const TICKER_ALIASES = {
   'SBICARD': 'SBICARD',
   'IDEA': 'VIL',
   'RUCHI SOYA': 'PATANJALI',
+  'INDOCOUNTI': 'ICIL',
+  'GOODLUCKST': 'GOODLUCK',
+  'MOLDTEK': 'MOLDTKPAC',
 };
 
 // Cache: symbol → screener.in slug (resolved via search API)
