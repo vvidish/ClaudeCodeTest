@@ -1145,7 +1145,7 @@ const STANDARD_FIELDS = [
   { key: 'segment', label: 'Segment', required: false },
   { key: 'txnType', label: 'Transaction Type', required: true },
   { key: 'quantity', label: 'Quantity', required: true },
-  { key: 'price', label: 'Price', required: true },
+  { key: 'price', label: 'Price', required: false },
   { key: 'amount', label: 'Amount', required: false },
   { key: 'charges', label: 'Charges/Taxes', required: false },
 ];
@@ -1272,11 +1272,14 @@ function normalizeRows(rows, mapping, broker) {
     else if (rawType.includes('buy') || rawType === 'b') txnType = 'buy';
 
     const qty = Math.abs(parseFloat((mapping.quantity ? row[mapping.quantity] : '0').toString().replace(/,/g, '')) || 0);
-    const price = Math.abs(parseFloat((mapping.price ? row[mapping.price] : '0').toString().replace(/,/g, '')) || 0);
+    let price = Math.abs(parseFloat((mapping.price ? row[mapping.price] : '0').toString().replace(/,/g, '')) || 0);
 
     let amount = mapping.amount ? parseFloat(row[mapping.amount].toString().replace(/,/g, '')) : null;
     if (amount == null || isNaN(amount)) amount = qty * price;
     amount = Math.abs(amount);
+
+    // Derive price from amount/quantity when price column is missing
+    if (price === 0 && amount > 0 && qty > 0) price = amount / qty;
 
     const charges = Math.abs(parseFloat((mapping.charges ? (row[mapping.charges] || '0') : '0').toString().replace(/,/g, '')) || 0);
 
