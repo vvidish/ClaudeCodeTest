@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio XIRR — Indian Equity Returns Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ===== CSS VARIABLES & THEME ===== */
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-card: #1c2333;
+  --bg-input: #21283b;
+  --bg-hover: #263045;
+  --border: #30394a;
+  --border-light: #3d4a5c;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #636e7b;
+  --accent: #58a6ff;
+  --accent-hover: #79b8ff;
+  --green: #3fb950;
+  --green-bg: rgba(63,185,80,0.1);
+  --red: #f85149;
+  --red-bg: rgba(248,81,73,0.1);
+  --yellow: #d29922;
+  --yellow-bg: rgba(210,153,34,0.1);
+  --purple: #bc8cff;
+  --orange: #f0883e;
+  --shadow: 0 2px 8px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+  --radius: 8px;
+  --radius-lg: 12px;
+}
+
+[data-theme="light"] {
+  --bg-primary: #f6f8fa;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f0f2f5;
+  --bg-hover: #e8ebef;
+  --border: #d0d7de;
+  --border-light: #dde2e8;
+  --text-primary: #1f2328;
+  --text-secondary: #57606a;
+  --text-muted: #8b949e;
+  --accent: #0969da;
+  --accent-hover: #0550ae;
+  --green: #1a7f37;
+  --green-bg: rgba(26,127,55,0.08);
+  --red: #cf222e;
+  --red-bg: rgba(207,34,46,0.08);
+  --yellow: #9a6700;
+  --yellow-bg: rgba(154,103,0,0.08);
+  --purple: #8250df;
+  --orange: #bc4c00;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.1);
+}
+
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+/* ===== LAYOUT ===== */
+.app-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.app-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.app-logo svg { width: 28px; height: 28px; }
+.header-actions { display: flex; align-items: center; gap: 0.75rem; }
+
+.nav-tabs {
+  display: flex;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1.5rem;
+  overflow-x: auto;
+}
+.nav-tab {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.87rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: all 0.2s;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+.nav-tab:hover { color: var(--text-primary); }
+.nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.main-content { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ===== BUTTONS ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--border-light); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-danger { color: var(--red); border-color: var(--red); }
+.btn-danger:hover { background: var(--red-bg); }
+.btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+.btn-icon { padding: 0.45rem; border: none; background: none; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius); }
+.btn-icon:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.card-title { font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ===== METRIC CARDS ===== */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.metric-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.metric-label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem; }
+.metric-value { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.metric-sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem; }
+.metric-positive { color: var(--green); }
+.metric-negative { color: var(--red); }
+.metric-neutral { color: var(--text-primary); }
+
+/* ===== UPLOAD ZONE ===== */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--bg-card);
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent);
+  background: rgba(88,166,255,0.05);
+}
+.upload-zone svg { width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 1rem; }
+.upload-zone h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+.upload-zone p { color: var(--text-secondary); font-size: 0.85rem; }
+.upload-zone input[type="file"] { display: none; }
+
+/* ===== FILE LIST ===== */
+.file-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.file-item .file-icon { font-size: 1.5rem; }
+.file-item .file-info { flex: 1; min-width: 0; }
+.file-item .file-name { font-weight: 500; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-item .file-meta { font-size: 0.78rem; color: var(--text-secondary); }
+.broker-select {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+.file-status { font-size: 0.8rem; padding: 0.2rem 0.6rem; border-radius: 12px; font-weight: 500; }
+.file-status.parsed { background: var(--green-bg); color: var(--green); }
+.file-status.error { background: var(--red-bg); color: var(--red); }
+.file-status.pending { background: var(--yellow-bg); color: var(--yellow); }
+
+/* ===== PREVIEW TABLE ===== */
+.table-container {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 1rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+th, td {
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+th {
+  background: var(--bg-input);
+  font-weight: 600;
+  color: var(--text-secondary);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+tr:hover td { background: var(--bg-hover); }
+td.amount-positive { color: var(--green); }
+td.amount-negative { color: var(--red); }
+
+/* ===== COLUMN MAPPING ===== */
+.mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.mapping-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--bg-input);
+  border-radius: var(--radius);
+}
+.mapping-item label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  min-width: 110px;
+  color: var(--text-secondary);
+}
+.mapping-item select {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+/* ===== CHARTS ===== */
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.chart-card h3 { font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.75rem; }
+.chart-wrapper { position: relative; height: 280px; }
+
+/* ===== FILTERS ===== */
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 1.25rem;
+}
+.filter-group { display: flex; align-items: center; gap: 0.35rem; }
+.filter-group label { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; }
+.filter-group select, .filter-group input {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+/* ===== HOLDINGS TABLE ===== */
+.holdings-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.holdings-form input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+.holdings-form label { font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.2rem; display: block; }
+
+/* ===== NOTIFICATIONS ===== */
+.toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 1000; display: flex; flex-direction: column; gap: 0.5rem; }
+.toast {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  box-shadow: var(--shadow-lg);
+  animation: slideIn 0.3s ease;
+  max-width: 400px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.toast-success { background: var(--green); color: #fff; }
+.toast-error { background: var(--red); color: #fff; }
+.toast-warning { background: var(--yellow); color: #fff; }
+.toast-info { background: var(--accent); color: #fff; }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  max-width: 700px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.modal-header h2 { font-size: 1.05rem; font-weight: 600; }
+.modal-body { padding: 1.25rem; }
+.modal-footer { padding: 0.75rem 1.25rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+/* ===== BADGES & TAGS ===== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.badge-zerodha { background: rgba(56,134,255,0.15); color: #3886ff; }
+.badge-groww { background: rgba(0,183,79,0.15); color: #00b74f; }
+.badge-upstox { background: rgba(148,66,255,0.15); color: #9442ff; }
+.badge-buy { background: var(--red-bg); color: var(--red); }
+.badge-sell { background: var(--green-bg); color: var(--green); }
+.badge-dividend { background: var(--yellow-bg); color: var(--yellow); }
+
+/* ===== EMPTY STATES ===== */
+.empty-state {
+  text-align: center;
+  padding: 3rem 2rem;
+  color: var(--text-secondary);
+}
+.empty-state svg { width: 64px; height: 64px; color: var(--text-muted); margin-bottom: 1rem; opacity: 0.5; }
+.empty-state h3 { font-size: 1.1rem; color: var(--text-primary); margin-bottom: 0.5rem; }
+.empty-state p { font-size: 0.88rem; max-width: 400px; margin: 0 auto; }
+
+/* ===== AUDIT TRAIL ===== */
+.audit-row { font-size: 0.78rem; color: var(--text-muted); }
+.audit-row .audit-tag {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+.audit-tag.mapped { background: rgba(88,166,255,0.15); color: var(--accent); }
+.audit-tag.auto { background: var(--green-bg); color: var(--green); }
+.audit-tag.manual { background: var(--yellow-bg); color: var(--yellow); }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .app-header { padding: 0.5rem 1rem; }
+  .main-content { padding: 1rem; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .charts-grid { grid-template-columns: 1fr; }
+  .holdings-form { grid-template-columns: 1fr 1fr; }
+  .filters-bar { flex-direction: column; align-items: stretch; }
+  .nav-tabs { padding: 0 0.5rem; }
+  .nav-tab { padding: 0.6rem 0.8rem; font-size: 0.8rem; }
+}
+@media (max-width: 480px) {
+  .metrics-grid { grid-template-columns: 1fr; }
+  .metric-value { font-size: 1.3rem; }
+  .holdings-form { grid-template-columns: 1fr; }
+}
+
+/* ===== TRANSITIONS ===== */
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ===== PROGRESS ===== */
+.progress-bar {
+  height: 4px;
+  background: var(--bg-input);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* ===== SWITCH TOGGLE ===== */
+.switch {
+  position: relative;
+  width: 42px;
+  height: 22px;
+  display: inline-block;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--border);
+  border-radius: 22px;
+  transition: 0.2s;
+}
+.switch .slider::before {
+  content: '';
+  position: absolute;
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.2s;
+}
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(20px); }
+
+/* ===== WARNING BANNER ===== */
+.warning-banner {
+  background: var(--yellow-bg);
+  border: 1px solid rgba(210,153,34,0.3);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  color: var(--yellow);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.warning-banner svg { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; }
+
+/* ===== SECTION SPACING ===== */
+.section-gap { margin-bottom: 1.5rem; }
+.section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="app-header">
+  <div class="app-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    Portfolio XIRR
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-sm" onclick="loadDemoData()" title="Load sample data">Demo</button>
+    <button class="btn btn-sm" onclick="exportTransactions()" title="Export transactions as CSV">Export CSV</button>
+    <button class="btn-icon" onclick="toggleTheme()" title="Toggle theme" id="themeToggle">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ===== NAV TABS ===== -->
+<nav class="nav-tabs">
+  <button class="nav-tab active" data-tab="upload">Upload</button>
+  <button class="nav-tab" data-tab="transactions">Transactions</button>
+  <button class="nav-tab" data-tab="holdings">Holdings</button>
+  <button class="nav-tab" data-tab="dashboard">Dashboard</button>
+  <button class="nav-tab" data-tab="analysis">Stock Analysis</button>
+</nav>
+
+<!-- ===== TOAST CONTAINER ===== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<div class="main-content">
+
+<!-- ===== UPLOAD TAB ===== -->
+<div class="tab-panel active" id="tab-upload">
+  <div class="section-gap">
+    <h2 class="section-title">Import Broker Reports</h2>
+    <p style="color:var(--text-secondary);font-size:0.88rem;margin-bottom:1rem;">Upload tradebook or P&amp;L CSV/Excel files from Zerodha, Groww, or Upstox. All processing happens locally in your browser — your financial data never leaves your machine.</p>
+    <div class="upload-zone" id="uploadZone">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <h3>Drop files here or click to browse</h3>
+      <p>Supports .csv, .xlsx, .xls — Zerodha, Groww, Upstox tradebooks &amp; P&amp;L reports</p>
+      <input type="file" id="fileInput" multiple accept=".csv,.xlsx,.xls">
+    </div>
+  </div>
+
+  <div id="fileListSection" style="display:none;">
+    <div class="card-header">
+      <h3 class="card-title">Uploaded Files</h3>
+      <button class="btn btn-sm btn-danger" onclick="clearAllFiles()">Clear All</button>
+    </div>
+    <div class="file-list" id="fileList"></div>
+  </div>
+
+  <!-- Column Mapping Modal -->
+  <div class="modal-overlay" id="mappingModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Column Mapping</h2>
+        <button class="btn-icon" onclick="closeMappingModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:1rem;">Auto-detection couldn't match all columns. Please map the columns from your file to the required fields.</p>
+        <div id="mappingFileName" style="font-weight:600;margin-bottom:0.75rem;"></div>
+        <div class="mapping-grid" id="mappingGrid"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeMappingModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="applyManualMapping()">Apply Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Section -->
+  <div id="previewSection" style="display:none;margin-top:1.5rem;">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title" id="previewTitle">Preview</h3>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="btn btn-sm" onclick="importPreviewedData()">Import All</button>
+        </div>
+      </div>
+      <div class="table-container" id="previewTable" style="max-height:400px;overflow-y:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TRANSACTIONS TAB ===== -->
+<div class="tab-panel" id="tab-transactions">
+  <div class="card-header">
+    <h2 class="section-title" style="margin-bottom:0;">Unified Transactions</h2>
+    <div style="display:flex;align-items:center;gap:0.75rem;">
+      <span id="txnCount" style="color:var(--text-secondary);font-size:0.85rem;"></span>
+      <button class="btn btn-sm btn-danger" id="deleteSelectedBtn" style="display:none;" onclick="deleteSelectedTransactions()">Delete Selected</button>
+      <button class="btn btn-sm btn-danger" id="deleteAllTxnBtn" style="display:none;" onclick="deleteAllTransactions()">Delete All</button>
+    </div>
+  </div>
+  <div id="transactionsEmpty" class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    <h3>No transactions yet</h3>
+    <p>Upload and import broker files from the Upload tab to see your unified transaction history.</p>
+  </div>
+  <div id="transactionsContent" style="display:none;">
+    <div class="filters-bar">
+      <div class="filter-group">
+        <label>Broker:</label>
+        <select id="filterBroker"><option value="">All</option><option>Zerodha</option><option>Groww</option><option>Upstox</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Type:</label>
+        <select id="filterType"><option value="">All</option><option value="buy">Buy</option><option value="sell">Sell</option><option value="dividend">Dividend</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Stock:</label>
+        <select id="filterStock"><option value="">All</option></select>
+      </div>
+      <div class="filter-group">
+        <label>From:</label>
+        <input type="date" id="filterDateFrom">
+      </div>
+      <div class="filter-group">
+        <label>To:</label>
+        <input type="date" id="filterDateTo">
+      </div>
+      <button class="btn btn-sm" onclick="resetFilters()">Reset</button>
+    </div>
+    <div class="table-container" id="transactionsTable" style="max-height:600px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- ===== HOLDINGS TAB ===== -->
+<div class="tab-panel" id="tab-holdings">
+  <h2 class="section-title">Current Holdings</h2>
+  <p style="color:var(--text-secondary);font-size:0.88rem;margin-bottom:1rem;">Enter current market values for your holdings. This is needed to calculate unrealized gains and accurate XIRR for open positions.</p>
+
+  <div class="card section-gap">
+    <div class="card-header">
+      <h3 class="card-title">Upload Holdings File</h3>
+    </div>
+    <div class="upload-zone" id="holdingsUploadZone" style="padding:1.5rem;">
+      <p>Drop a holdings CSV/Excel here or click to upload</p>
+      <input type="file" id="holdingsFileInput" accept=".csv,.xlsx,.xls">
+    </div>
+  </div>
+
+  <div class="card section-gap">
+    <div class="card-header">
+      <h3 class="card-title">Manual Entry / Computed Holdings</h3>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button class="btn btn-sm btn-primary" onclick="computeHoldingsFromTxns()">Auto-compute from Transactions</button>
+        <button class="btn btn-sm" id="fetchPricesBtn" onclick="fetchAllLivePrices()">Fetch Live Prices</button>
+      </div>
+    </div>
+    <div id="holdingsWarning" class="warning-banner" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span id="holdingsWarningText"></span>
+    </div>
+    <div class="holdings-form" id="holdingsAddForm">
+      <div><label>Symbol</label><input type="text" id="holdingSymbol" placeholder="e.g., RELIANCE"></div>
+      <div><label>Quantity</label><input type="number" id="holdingQty" placeholder="0"></div>
+      <div><label>Current Price (₹)</label><input type="number" id="holdingPrice" step="0.01" placeholder="0.00"></div>
+      <div><label>Broker</label>
+        <select id="holdingBroker" class="broker-select" style="width:100%;padding:0.45rem 0.6rem;">
+          <option>Zerodha</option><option>Groww</option><option>Upstox</option>
+        </select>
+      </div>
+      <div style="padding-top:1.2rem;"><button class="btn btn-primary btn-sm" onclick="addHolding()">Add</button></div>
+    </div>
+    <div style="margin-top:0.5rem;">
+      <div class="filter-group" style="margin-bottom:0.75rem;">
+        <label>Valuation Date:</label>
+        <input type="date" id="valuationDate" value="">
+      </div>
+    </div>
+    <div class="table-container" id="holdingsTable"></div>
+  </div>
+</div>
+
+<!-- ===== DASHBOARD TAB ===== -->
+<div class="tab-panel" id="tab-dashboard">
+  <div id="dashboardEmpty" class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <h3>Dashboard will appear here</h3>
+    <p>Import transactions and add holdings to see your portfolio analytics and XIRR calculations.</p>
+  </div>
+
+  <div id="dashboardContent" style="display:none;">
+    <!-- Metric Cards -->
+    <div class="metrics-grid" id="metricsGrid">
+      <div class="metric-card"><div class="metric-label">Total Invested</div><div class="metric-value metric-neutral" id="metricInvested">₹0</div></div>
+      <div class="metric-card"><div class="metric-label">Current Value</div><div class="metric-value metric-neutral" id="metricCurrent">₹0</div></div>
+      <div class="metric-card"><div class="metric-label">Realized Gain</div><div class="metric-value" id="metricRealized">₹0</div><div class="metric-sub" id="metricRealizedPct"></div></div>
+      <div class="metric-card"><div class="metric-label">Unrealized Gain</div><div class="metric-value" id="metricUnrealized">₹0</div><div class="metric-sub" id="metricUnrealizedPct"></div></div>
+      <div class="metric-card"><div class="metric-label">Absolute Return</div><div class="metric-value" id="metricAbsReturn">₹0</div><div class="metric-sub" id="metricAbsReturnPct"></div></div>
+      <div class="metric-card" style="border-color:var(--accent);"><div class="metric-label">Portfolio XIRR</div><div class="metric-value" id="metricXIRR">—</div><div class="metric-sub" id="metricXIRRPeriod"></div></div>
+    </div>
+
+    <!-- Dashboard Filters -->
+    <div class="filters-bar">
+      <div class="filter-group">
+        <label>Broker:</label>
+        <select id="dashBrokerFilter" onchange="recalcDashboard()"><option value="">All</option><option>Zerodha</option><option>Groww</option><option>Upstox</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Period:</label>
+        <select id="dashPeriodFilter" onchange="recalcDashboard()">
+          <option value="all">Since Inception</option>
+          <option value="1y">1 Year</option>
+          <option value="3y">3 Years</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="filter-group" id="dashCustomDates" style="display:none;">
+        <input type="date" id="dashDateFrom" onchange="recalcDashboard()">
+        <span style="color:var(--text-muted);">to</span>
+        <input type="date" id="dashDateTo" onchange="recalcDashboard()">
+      </div>
+    </div>
+
+    <!-- Broker XIRR Cards -->
+    <div class="metrics-grid" id="brokerXirrCards" style="margin-bottom:1.5rem;"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card"><h3>Cash Flow Timeline</h3><div class="chart-wrapper"><canvas id="chartCashFlow"></canvas></div></div>
+      <div class="chart-card"><h3>Broker Allocation</h3><div class="chart-wrapper"><canvas id="chartBrokerAlloc"></canvas></div></div>
+      <div class="chart-card"><h3>XIRR by Broker</h3><div class="chart-wrapper"><canvas id="chartBrokerXirr"></canvas></div></div>
+      <div class="chart-card"><h3>Top Winners & Losers</h3><div class="chart-wrapper"><canvas id="chartWinnersLosers"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STOCK ANALYSIS TAB ===== -->
+<div class="tab-panel" id="tab-analysis">
+  <h2 class="section-title">Stock-wise Analysis</h2>
+  <div id="analysisEmpty" class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <h3>No data to analyze</h3>
+    <p>Import transactions to see stock-wise XIRR and performance analysis.</p>
+  </div>
+  <div id="analysisContent" style="display:none;">
+    <div class="filters-bar">
+      <div class="filter-group">
+        <label>Sort by:</label>
+        <select id="analysisSortBy" onchange="renderStockAnalysis()">
+          <option value="xirr">XIRR</option>
+          <option value="invested">Invested Amount</option>
+          <option value="gain">Absolute Gain</option>
+          <option value="symbol">Symbol</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Broker:</label>
+        <select id="analysisBrokerFilter" onchange="renderStockAnalysis()"><option value="">All</option><option>Zerodha</option><option>Groww</option><option>Upstox</option></select>
+      </div>
+    </div>
+    <div class="table-container" id="stockAnalysisTable" style="max-height:600px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+</div><!-- main-content -->
+
+<script>
+// ===================================================================
+// APP STATE
+// ===================================================================
+const state = {
+  files: [],         // { id, name, size, broker, status, rawData, headers, parsedRows }
+  transactions: [],  // normalized transaction objects
+  holdings: [],      // { symbol, qty, price, broker, value }
+  valuationDate: new Date().toISOString().split('T')[0],
+  currentMappingFileId: null,
+  charts: {}
+};
+
+// ===================================================================
+// UTILITY FUNCTIONS
+// ===================================================================
+function formatINR(n) {
+  if (n == null || isNaN(n)) return '₹0';
+  const abs = Math.abs(n);
+  let s;
+  if (abs >= 1e7) s = (abs / 1e7).toFixed(2) + ' Cr';
+  else if (abs >= 1e5) s = (abs / 1e5).toFixed(2) + ' L';
+  else s = abs.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (n < 0 ? '-₹' : '₹') + s;
+}
+
+function formatPct(n) {
+  if (n == null || isNaN(n) || !isFinite(n)) return '—';
+  return (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+}
+
+function parseDate(s) {
+  if (!s) return null;
+  if (s instanceof Date) return isNaN(s) ? null : s;
+  s = s.toString().trim();
+
+  // Handle YYYY-MM-DD or YYYY/MM/DD (with optional time)
+  const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (ymd) return new Date(+ymd[1], +ymd[2] - 1, +ymd[3]);
+
+  // Handle D/M/YYYY, DD/MM/YYYY, DD-MM-YYYY, M/D/YYYY, MM/DD/YYYY (with optional trailing time)
+  const parts = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s|$)/);
+  if (parts) {
+    let [, a, b, y] = parts;
+    let year = +y;
+    if (year < 100) year += 2000; // 22 → 2022
+    a = +a; b = +b;
+    // If first part > 12, it must be day (DD/MM/YYYY Indian format)
+    if (a > 12 && b <= 12) return new Date(year, b - 1, a);
+    // If second part > 12, it must be day (M/D/YYYY US format from SheetJS)
+    if (b > 12 && a <= 12) return new Date(year, a - 1, b);
+    // Both ≤ 12: assume DD/MM/YYYY (Indian convention)
+    return new Date(year, b - 1, a);
+  }
+
+  // Excel serial date number
+  if (typeof s === 'number' && s > 30000 && s < 60000) {
+    return new Date((s - 25569) * 86400000);
+  }
+  const numVal = parseFloat(s);
+  if (!isNaN(numVal) && numVal > 30000 && numVal < 60000) {
+    return new Date((numVal - 25569) * 86400000);
+  }
+
+  // Fallback: let JS parse it
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  return d.toISOString().split('T')[0];
+}
+
+function fmtDateDisplay(d) {
+  if (!d) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function daysBetween(d1, d2) { return (d2 - d1) / 86400000; }
+
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast toast-' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3500);
+}
+
+function normalizeStr(s) { return (s || '').toString().trim().toLowerCase().replace(/[\s_\-\.]+/g, ''); }
+
+// ===================================================================
+// THEME
+// ===================================================================
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  // Recreate charts with new colors
+  if (state.transactions.length) setTimeout(renderCharts, 100);
+}
+
+// ===================================================================
+// TAB NAVIGATION
+// ===================================================================
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'dashboard') recalcDashboard();
+    if (tab.dataset.tab === 'analysis') renderStockAnalysis();
+    if (tab.dataset.tab === 'transactions') renderTransactions();
+  });
+});
+
+// ===================================================================
+// FILE UPLOAD
+// ===================================================================
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+// Holdings upload
+const holdingsUploadZone = document.getElementById('holdingsUploadZone');
+const holdingsFileInput = document.getElementById('holdingsFileInput');
+holdingsUploadZone.addEventListener('click', () => holdingsFileInput.click());
+holdingsUploadZone.addEventListener('dragover', e => { e.preventDefault(); holdingsUploadZone.classList.add('dragover'); });
+holdingsUploadZone.addEventListener('dragleave', () => holdingsUploadZone.classList.remove('dragover'));
+holdingsUploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  holdingsUploadZone.classList.remove('dragover');
+  handleHoldingsFile(e.dataTransfer.files[0]);
+});
+holdingsFileInput.addEventListener('change', e => handleHoldingsFile(e.target.files[0]));
+
+async function handleFiles(fileList) {
+  for (const file of fileList) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['csv', 'xlsx', 'xls'].includes(ext)) {
+      showToast(`Unsupported file: ${file.name}`, 'error');
+      continue;
+    }
+    const fileObj = {
+      id: uid(),
+      name: file.name,
+      size: file.size,
+      broker: 'auto',
+      status: 'pending',
+      rawData: null,
+      headers: [],
+      parsedRows: [],
+      mapping: null,
+      auditNotes: []
+    };
+    state.files.push(fileObj);
+    renderFileList();
+    try {
+      const data = await readFile(file, ext);
+      fileObj.rawData = data.rows;
+      fileObj.headers = data.headers;
+      const detected = detectBroker(data.headers, data.rows, file.name, data.metadataText);
+      fileObj.broker = detected;
+      fileObj.status = 'parsed';
+      fileObj.auditNotes.push(`Broker auto-detected: ${detected}`);
+      tryAutoParse(fileObj);
+    } catch (err) {
+      fileObj.status = 'error';
+      fileObj.auditNotes.push('Parse error: ' + err.message);
+      showToast(`Error reading ${file.name}: ${err.message}`, 'error');
+    }
+    renderFileList();
+  }
+  showPreview();
+}
+
+function readFile(file, ext) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    if (ext === 'csv') {
+      reader.onload = e => {
+        try {
+          const { headers, rows } = parseCSV(e.target.result);
+          resolve({ headers, rows });
+        } catch (err) { reject(err); }
+      };
+      reader.readAsText(file);
+    } else {
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const json = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+          // Find header row: the row within first 20 rows that has the most non-empty cells
+          // and looks like column headers (mostly text, not data/numbers)
+          let headerIdx = 0;
+          let bestHeaderScore = 0;
+          for (let i = 0; i < Math.min(json.length, 20); i++) {
+            const cells = json[i];
+            const nonEmpty = cells.filter(c => c !== '' && c != null).length;
+            if (nonEmpty < 3) continue;
+            // Prefer rows where most cells are short text strings (headers)
+            const textCells = cells.filter(c => {
+              const s = (c || '').toString().trim();
+              return s.length > 0 && s.length < 40 && isNaN(parseFloat(s.replace(/,/g, '')));
+            }).length;
+            const score = nonEmpty + textCells * 2;
+            if (score > bestHeaderScore) { bestHeaderScore = score; headerIdx = i; }
+          }
+          const headers = json[headerIdx].map(h => (h || '').toString().trim());
+          // Collect pre-header metadata rows for broker detection
+          const metadataText = json.slice(0, headerIdx).map(r => r.map(c => (c || '').toString()).join(' ')).join(' ');
+          const rows = json.slice(headerIdx + 1)
+            .filter(r => r.some(c => c !== ''))
+            .map(r => {
+              const obj = {};
+              headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? (r[i] || '').toString().trim() : ''; });
+              return obj;
+            });
+          resolve({ headers, rows, metadataText });
+        } catch (err) { reject(err); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  });
+}
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('File too short');
+  // Find header row: row with most non-empty text cells in first 20 lines
+  let headerIdx = 0;
+  let bestHeaderScore = 0;
+  for (let i = 0; i < Math.min(lines.length, 20); i++) {
+    const cols = splitCSVLine(lines[i]);
+    const nonEmpty = cols.filter(c => c.trim()).length;
+    if (nonEmpty < 3) continue;
+    const textCells = cols.filter(c => {
+      const s = c.trim();
+      return s.length > 0 && s.length < 40 && isNaN(parseFloat(s.replace(/,/g, '')));
+    }).length;
+    const score = nonEmpty + textCells * 2;
+    if (score > bestHeaderScore) { bestHeaderScore = score; headerIdx = i; }
+  }
+  const headers = splitCSVLine(lines[headerIdx]).map(h => h.trim());
+  const rows = [];
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const cols = splitCSVLine(lines[i]);
+    if (cols.every(c => !c.trim())) continue;
+    const obj = {};
+    headers.forEach((h, j) => { obj[h] = (cols[j] || '').trim(); });
+    rows.push(obj);
+  }
+  return { headers, rows };
+}
+
+function splitCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else current += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { result.push(current); current = ''; }
+      else current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+// ===================================================================
+// BROKER DETECTION
+// ===================================================================
+const BROKER_SIGNATURES = {
+  Zerodha: {
+    headerPatterns: ['tradingsymbol', 'trade_date', 'tradetype', 'tradeid', 'orderid', 'exchange', 'segment', 'isin'],
+    fileNamePatterns: ['zerodha', 'kite', 'tradebook'],
+    altHeaders: ['symbol', 'trade date', 'type', 'order type']
+  },
+  Groww: {
+    headerPatterns: ['stockname', 'symbol', 'orderno', 'tradedate', 'transactiontype', 'exchange', 'quantity', 'price', 'amount', 'isin', 'orderstatus', 'executiondateandtime', 'exchangeorderid'],
+    fileNamePatterns: ['groww', 'stocks_order_history'],
+    altHeaders: ['stock name', 'order no', 'trade date', 'transaction type', 'execution date and time', 'order status', 'exchange order id']
+  },
+  Upstox: {
+    headerPatterns: ['company', 'tradetype', 'tradedate', 'exchange', 'segment', 'quantity', 'price', 'amount', 'scripname', 'side', 'scripcode', 'instrumenttype', 'tradenum', 'tradetime'],
+    fileNamePatterns: ['upstox', 'trade_'],
+    altHeaders: ['scrip name', 'trade type', 'trade date', 'net amount', 'scrip code', 'instrument type', 'trade num', 'trade time']
+  }
+};
+
+function detectBroker(headers, rows, fileName, metadataText) {
+  const normHeaders = headers.map(h => normalizeStr(h));
+  const fnLower = fileName.toLowerCase();
+  let bestBroker = 'Unknown';
+  let bestScore = 0;
+
+  // Check pre-header metadata text (e.g. "UPSTOX SECURITIES", "ZERODHA", "GROWW")
+  const metaLower = (metadataText || '').toLowerCase();
+  // Also check the first few data rows for broker names
+  let contentHint = metaLower;
+  for (const row of rows.slice(0, 5)) {
+    const vals = Object.values(row).join(' ').toLowerCase();
+    contentHint += ' ' + vals;
+  }
+
+  for (const [broker, sig] of Object.entries(BROKER_SIGNATURES)) {
+    let score = 0;
+    sig.headerPatterns.forEach(p => { if (normHeaders.some(h => h.includes(normalizeStr(p)))) score += 2; });
+    sig.altHeaders.forEach(p => { if (normHeaders.some(h => h.includes(normalizeStr(p)))) score += 1; });
+    sig.fileNamePatterns.forEach(p => { if (fnLower.includes(p)) score += 3; });
+    // Check metadata/content for broker name
+    if (contentHint.includes(broker.toLowerCase())) score += 5;
+    if (score > bestScore) { bestScore = score; bestBroker = broker; }
+  }
+  return bestScore >= 2 ? bestBroker : 'Unknown';
+}
+
+// ===================================================================
+// BROKER-SPECIFIC COLUMN MAPPING
+// ===================================================================
+const STANDARD_FIELDS = [
+  { key: 'tradeDate', label: 'Trade Date', required: true },
+  { key: 'symbol', label: 'Symbol', required: true },
+  { key: 'isin', label: 'ISIN', required: false },
+  { key: 'exchange', label: 'Exchange', required: false },
+  { key: 'segment', label: 'Segment', required: false },
+  { key: 'txnType', label: 'Transaction Type', required: true },
+  { key: 'quantity', label: 'Quantity', required: true },
+  { key: 'price', label: 'Price', required: true },
+  { key: 'amount', label: 'Amount', required: false },
+  { key: 'charges', label: 'Charges/Taxes', required: false },
+];
+
+const BROKER_COLUMN_MAP = {
+  Zerodha: {
+    tradeDate: ['trade_date', 'trade date', 'date'],
+    symbol: ['tradingsymbol', 'trading symbol', 'symbol', 'scrip'],
+    isin: ['isin'],
+    exchange: ['exchange'],
+    segment: ['segment'],
+    txnType: ['trade_type', 'tradetype', 'trade type', 'type'],
+    quantity: ['quantity', 'qty', 'filled qty', 'filled_qty'],
+    price: ['price', 'avg. price', 'avg price', 'average price', 'avg_price'],
+    amount: ['value', 'amount', 'net amount', 'order value'],
+    charges: ['brokerage', 'charges', 'total charges']
+  },
+  Groww: {
+    tradeDate: ['execution date and time', 'executiondateandtime', 'trade date', 'tradedate', 'date', 'order date'],
+    symbol: ['symbol', 'stock symbol', 'scrip', 'stock name', 'stockname'],
+    isin: ['isin', 'isin code'],
+    exchange: ['exchange'],
+    segment: ['segment'],
+    txnType: ['type', 'transaction type', 'transactiontype', 'action'],
+    quantity: ['quantity', 'qty', 'shares'],
+    price: ['price', 'avg price', 'trade price', 'execution price'],
+    amount: ['value', 'amount', 'trade value', 'net amount'],
+    charges: ['charges', 'brokerage', 'taxes', 'total charges']
+  },
+  Upstox: {
+    tradeDate: ['trade date', 'tradedate', 'date', 'order date'],
+    symbol: ['company', 'scrip name', 'scripname', 'symbol', 'stock', 'trading symbol'],
+    isin: ['isin', 'isin code'],
+    exchange: ['exchange'],
+    segment: ['segment'],
+    txnType: ['side', 'trade type', 'tradetype', 'type', 'action', 'buy/sell'],
+    quantity: ['quantity', 'qty', 'traded qty', 'filled qty'],
+    price: ['price', 'trade price', 'avg price', 'average price'],
+    amount: ['amount', 'value', 'net amount', 'trade value'],
+    charges: ['brokerage', 'charges', 'taxes', 'total charges']
+  },
+  Unknown: {
+    tradeDate: ['date', 'trade date', 'tradedate', 'trade_date', 'order date', 'transaction date'],
+    symbol: ['symbol', 'stock', 'scrip', 'company', 'trading symbol', 'tradingsymbol', 'stock name', 'scrip name', 'name'],
+    isin: ['isin', 'isin code'],
+    exchange: ['exchange', 'exch'],
+    segment: ['segment', 'seg'],
+    txnType: ['type', 'trade type', 'tradetype', 'trade_type', 'transaction type', 'action', 'buy/sell', 'side'],
+    quantity: ['quantity', 'qty', 'shares', 'no of shares', 'units', 'filled qty'],
+    price: ['price', 'rate', 'avg price', 'average price', 'trade price'],
+    amount: ['amount', 'value', 'net amount', 'total', 'trade value', 'gross amount'],
+    charges: ['charges', 'brokerage', 'taxes', 'commission', 'total charges']
+  }
+};
+
+function autoMapColumns(headers, broker) {
+  const map = BROKER_COLUMN_MAP[broker] || BROKER_COLUMN_MAP.Unknown;
+  const result = {};
+  const normHeaders = headers.map(h => normalizeStr(h));
+
+  for (const field of STANDARD_FIELDS) {
+    const candidates = map[field.key] || [];
+    let matched = null;
+    for (const c of candidates) {
+      const idx = normHeaders.findIndex(h => h === normalizeStr(c));
+      if (idx >= 0) { matched = headers[idx]; break; }
+    }
+    if (!matched) {
+      for (const c of candidates) {
+        const idx = normHeaders.findIndex(h => h.includes(normalizeStr(c)));
+        if (idx >= 0) { matched = headers[idx]; break; }
+      }
+    }
+    result[field.key] = matched;
+  }
+  return result;
+}
+
+function tryAutoParse(fileObj) {
+  const mapping = autoMapColumns(fileObj.headers, fileObj.broker);
+  const requiredMissing = STANDARD_FIELDS.filter(f => f.required && !mapping[f.key]);
+
+  console.log(`[Portfolio XIRR] File: ${fileObj.name}, Broker: ${fileObj.broker}`);
+  console.log(`[Portfolio XIRR] Headers: ${fileObj.headers.join(', ')}`);
+  console.log(`[Portfolio XIRR] Mapping:`, mapping);
+
+  if (requiredMissing.length > 0) {
+    fileObj.status = 'mapping-needed';
+    fileObj.mapping = mapping;
+    fileObj.auditNotes.push(`Auto-mapping incomplete. Missing: ${requiredMissing.map(f => f.label).join(', ')}`);
+    showToast(`${fileObj.name}: Could not map: ${requiredMissing.map(f => f.label).join(', ')}. Please map manually.`, 'warning');
+  } else {
+    fileObj.mapping = mapping;
+    fileObj.parsedRows = normalizeRows(fileObj.rawData, mapping, fileObj.broker);
+    fileObj.status = 'parsed';
+    const buys = fileObj.parsedRows.filter(r => r.txnType === 'buy').length;
+    const sells = fileObj.parsedRows.filter(r => r.txnType === 'sell').length;
+    const others = fileObj.parsedRows.length - buys - sells;
+    fileObj.auditNotes.push(`Auto-mapped ${Object.values(mapping).filter(Boolean).length}/${STANDARD_FIELDS.length} columns — ${buys} buys, ${sells} sells${others > 0 ? ', ' + others + ' others' : ''}`);
+    console.log(`[Portfolio XIRR] Parsed: ${buys} buys, ${sells} sells, ${others} others out of ${fileObj.rawData.length} rows`);
+    showToast(`${fileObj.name}: ${buys} buys, ${sells} sells parsed`, 'success');
+  }
+}
+
+// ===================================================================
+// DATA NORMALIZATION
+// ===================================================================
+function normalizeRows(rows, mapping, broker) {
+  const normalized = [];
+  for (const row of rows) {
+    const dateStr = mapping.tradeDate ? row[mapping.tradeDate] : null;
+    const date = parseDate(dateStr);
+    if (!date) continue;
+
+    const symbol = cleanSymbol(mapping.symbol ? row[mapping.symbol] : '');
+    if (!symbol) continue;
+
+    const rawType = (mapping.txnType ? row[mapping.txnType] : '').toString().toLowerCase().trim();
+    let txnType = 'buy';
+    if (rawType.includes('sell') || rawType === 's') txnType = 'sell';
+    else if (rawType.includes('div')) txnType = 'dividend';
+    else if (rawType.includes('bonus')) txnType = 'bonus';
+    else if (rawType.includes('split')) txnType = 'split';
+    else if (rawType.includes('buy') || rawType === 'b') txnType = 'buy';
+
+    const qty = Math.abs(parseFloat((mapping.quantity ? row[mapping.quantity] : '0').toString().replace(/,/g, '')) || 0);
+    const price = Math.abs(parseFloat((mapping.price ? row[mapping.price] : '0').toString().replace(/,/g, '')) || 0);
+
+    let amount = mapping.amount ? parseFloat(row[mapping.amount].toString().replace(/,/g, '')) : null;
+    if (amount == null || isNaN(amount)) amount = qty * price;
+    amount = Math.abs(amount);
+
+    const charges = Math.abs(parseFloat((mapping.charges ? (row[mapping.charges] || '0') : '0').toString().replace(/,/g, '')) || 0);
+
+    // Net cash flow: buy = negative (money out), sell/dividend = positive (money in)
+    let netCashFlow;
+    if (txnType === 'buy') netCashFlow = -(amount + charges);
+    else if (txnType === 'sell') netCashFlow = amount - charges;
+    else if (txnType === 'dividend') netCashFlow = amount;
+    else netCashFlow = 0;
+
+    normalized.push({
+      id: uid(),
+      broker,
+      tradeDate: date,
+      symbol,
+      isin: mapping.isin ? (row[mapping.isin] || '') : '',
+      exchange: mapping.exchange ? (row[mapping.exchange] || '') : '',
+      segment: mapping.segment ? (row[mapping.segment] || 'EQ') : 'EQ',
+      txnType,
+      quantity: qty,
+      price,
+      grossAmount: amount,
+      charges,
+      netCashFlow,
+      source: 'file-import',
+      audit: `auto-parsed from ${broker} file`
+    });
+  }
+  return normalized;
+}
+
+function cleanSymbol(s) {
+  // Remove exchange prefix, trailing -EQ, -BE, etc.
+  return s.replace(/^(NSE:|BSE:|NFO:)/, '')
+           .replace(/\s*-\s*(EQ|BE|BZ|N1|N2|N3)$/i, '')
+           .replace(/\s+/g, '')
+           .toUpperCase()
+           .trim();
+}
+
+// ===================================================================
+// FILE LIST RENDERING
+// ===================================================================
+function renderFileList() {
+  const container = document.getElementById('fileList');
+  const section = document.getElementById('fileListSection');
+  if (state.files.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  container.innerHTML = state.files.map(f => `
+    <div class="file-item fade-in">
+      <span class="file-icon">${f.name.endsWith('.csv') ? '📄' : '📊'}</span>
+      <div class="file-info">
+        <div class="file-name">${f.name}</div>
+        <div class="file-meta">${(f.size / 1024).toFixed(1)} KB · ${f.rawData ? f.rawData.length + ' rows' : 'loading...'}${f.parsedRows.length > 0 ? ' · ' + f.parsedRows.filter(r=>r.txnType==='buy').length + ' buys, ' + f.parsedRows.filter(r=>r.txnType==='sell').length + ' sells' : ''}</div>
+      </div>
+      <select class="broker-select" onchange="changeBroker('${f.id}', this.value)">
+        <option ${f.broker === 'Zerodha' ? 'selected' : ''}>Zerodha</option>
+        <option ${f.broker === 'Groww' ? 'selected' : ''}>Groww</option>
+        <option ${f.broker === 'Upstox' ? 'selected' : ''}>Upstox</option>
+        <option ${f.broker === 'Unknown' ? 'selected' : ''}>Unknown</option>
+      </select>
+      <span class="file-status ${f.status === 'parsed' ? 'parsed' : f.status === 'error' ? 'error' : 'pending'}">
+        ${f.status === 'parsed' ? '✓ Parsed' : f.status === 'mapping-needed' ? '⚠ Map Columns' : f.status === 'error' ? '✗ Error' : '⏳'}
+      </span>
+      ${f.status === 'mapping-needed' ? `<button class="btn btn-sm" onclick="openMappingModal('${f.id}')">Map</button>` : ''}
+      <button class="btn-icon" onclick="removeFile('${f.id}')" title="Remove">✕</button>
+    </div>
+  `).join('');
+}
+
+function changeBroker(fileId, broker) {
+  const f = state.files.find(x => x.id === fileId);
+  if (!f) return;
+  f.broker = broker;
+  f.auditNotes.push(`Broker manually set to: ${broker}`);
+  if (f.rawData) tryAutoParse(f);
+  renderFileList();
+  showPreview();
+}
+
+function removeFile(fileId) {
+  state.files = state.files.filter(x => x.id !== fileId);
+  renderFileList();
+  showPreview();
+}
+
+function clearAllFiles() {
+  state.files = [];
+  renderFileList();
+  document.getElementById('previewSection').style.display = 'none';
+}
+
+// ===================================================================
+// COLUMN MAPPING MODAL
+// ===================================================================
+function openMappingModal(fileId) {
+  const f = state.files.find(x => x.id === fileId);
+  if (!f) return;
+  state.currentMappingFileId = fileId;
+  document.getElementById('mappingFileName').textContent = f.name + ' (' + f.broker + ')';
+
+  const grid = document.getElementById('mappingGrid');
+  grid.innerHTML = STANDARD_FIELDS.map(field => `
+    <div class="mapping-item">
+      <label>${field.label}${field.required ? ' *' : ''}</label>
+      <select data-field="${field.key}">
+        <option value="">— Skip —</option>
+        ${f.headers.map(h => `<option value="${h}" ${f.mapping && f.mapping[field.key] === h ? 'selected' : ''}>${h}</option>`).join('')}
+      </select>
+    </div>
+  `).join('');
+
+  document.getElementById('mappingModal').classList.add('open');
+}
+
+function closeMappingModal() {
+  document.getElementById('mappingModal').classList.remove('open');
+  state.currentMappingFileId = null;
+}
+
+function applyManualMapping() {
+  const f = state.files.find(x => x.id === state.currentMappingFileId);
+  if (!f) return;
+
+  const mapping = {};
+  document.querySelectorAll('#mappingGrid select').forEach(sel => {
+    mapping[sel.dataset.field] = sel.value || null;
+  });
+
+  const requiredMissing = STANDARD_FIELDS.filter(x => x.required && !mapping[x.key]);
+  if (requiredMissing.length) {
+    showToast(`Required fields missing: ${requiredMissing.map(x => x.label).join(', ')}`, 'error');
+    return;
+  }
+
+  f.mapping = mapping;
+  f.parsedRows = normalizeRows(f.rawData, mapping, f.broker);
+  f.status = 'parsed';
+  f.auditNotes.push(`Manual column mapping applied (${Object.values(mapping).filter(Boolean).length} fields)`);
+  closeMappingModal();
+  renderFileList();
+  showPreview();
+  showToast(`${f.name}: ${f.parsedRows.length} rows parsed`, 'success');
+}
+
+// ===================================================================
+// PREVIEW
+// ===================================================================
+function showPreview() {
+  const parsed = state.files.filter(f => f.status === 'parsed' && f.parsedRows.length > 0);
+  const section = document.getElementById('previewSection');
+  if (!parsed.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  const allRows = parsed.flatMap(f => f.parsedRows);
+  document.getElementById('previewTitle').textContent = `Preview — ${allRows.length} transactions from ${parsed.length} file(s)`;
+
+  const table = document.getElementById('previewTable');
+  table.innerHTML = `<table>
+    <thead><tr>
+      <th>Broker</th><th>Date</th><th>Symbol</th><th>Type</th><th>Qty</th><th>Price</th><th>Amount</th><th>Charges</th><th>Net Cash Flow</th>
+    </tr></thead>
+    <tbody>
+      ${allRows.slice(0, 200).map(r => `<tr>
+        <td><span class="badge badge-${r.broker.toLowerCase()}">${r.broker}</span></td>
+        <td>${fmtDateDisplay(r.tradeDate)}</td>
+        <td><strong>${r.symbol}</strong></td>
+        <td><span class="badge badge-${r.txnType}">${r.txnType}</span></td>
+        <td>${r.quantity}</td>
+        <td>${formatINR(r.price)}</td>
+        <td>${formatINR(r.grossAmount)}</td>
+        <td>${formatINR(r.charges)}</td>
+        <td class="${r.netCashFlow >= 0 ? 'amount-positive' : 'amount-negative'}">${formatINR(r.netCashFlow)}</td>
+      </tr>`).join('')}
+      ${allRows.length > 200 ? `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);">Showing 200 of ${allRows.length} rows...</td></tr>` : ''}
+    </tbody>
+  </table>`;
+}
+
+function importPreviewedData() {
+  const parsed = state.files.filter(f => f.status === 'parsed' && f.parsedRows.length > 0);
+  if (!parsed.length) { showToast('No parsed data to import', 'warning'); return; }
+
+  let count = 0;
+  for (const f of parsed) {
+    state.transactions.push(...f.parsedRows);
+    count += f.parsedRows.length;
+  }
+  // Remove duplicates by matching date+symbol+type+qty+price
+  deduplicateTransactions();
+
+  showToast(`Imported ${count} transactions`, 'success');
+  updateTransactionsUI();
+  updateStockFilter();
+  computeHoldingsFromTxns();
+
+  // Auto-switch to dashboard
+  document.querySelector('[data-tab="dashboard"]').click();
+}
+
+function deduplicateTransactions() {
+  const seen = new Set();
+  state.transactions = state.transactions.filter(t => {
+    const key = `${fmtDate(t.tradeDate)}|${t.symbol}|${t.txnType}|${t.quantity}|${t.price}|${t.broker}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// ===================================================================
+// TRANSACTIONS TABLE
+// ===================================================================
+function renderTransactions() {
+  if (state.transactions.length === 0) {
+    document.getElementById('transactionsEmpty').style.display = 'block';
+    document.getElementById('transactionsContent').style.display = 'none';
+    document.getElementById('deleteAllTxnBtn').style.display = 'none';
+    document.getElementById('deleteSelectedBtn').style.display = 'none';
+    return;
+  }
+  document.getElementById('transactionsEmpty').style.display = 'none';
+  document.getElementById('transactionsContent').style.display = 'block';
+  document.getElementById('deleteAllTxnBtn').style.display = 'inline-flex';
+
+  const filtered = getFilteredTransactions();
+  document.getElementById('txnCount').textContent = `${filtered.length} of ${state.transactions.length} transactions`;
+
+  const sorted = filtered.sort((a, b) => b.tradeDate - a.tradeDate);
+  const table = document.getElementById('transactionsTable');
+  table.innerHTML = `<table>
+    <thead><tr>
+      <th><input type="checkbox" id="txnSelectAll" onchange="toggleSelectAllTxns(this.checked)" title="Select all"></th>
+      <th>Broker</th><th>Date</th><th>Symbol</th><th>ISIN</th><th>Exchange</th><th>Type</th><th>Qty</th><th>Price</th><th>Amount</th><th>Charges</th><th>Net Cash Flow</th><th>Audit</th><th></th>
+    </tr></thead>
+    <tbody>
+      ${sorted.map(r => `<tr id="txn-row-${r.id}">
+        <td><input type="checkbox" class="txn-checkbox" data-id="${r.id}" onchange="onTxnCheckboxChange()"></td>
+        <td><span class="badge badge-${r.broker.toLowerCase()}">${r.broker}</span></td>
+        <td>${fmtDateDisplay(r.tradeDate)}</td>
+        <td><strong>${r.symbol}</strong></td>
+        <td style="font-size:0.75rem;color:var(--text-muted)">${r.isin || '—'}</td>
+        <td>${r.exchange || '—'}</td>
+        <td><span class="badge badge-${r.txnType}">${r.txnType}</span></td>
+        <td>${r.quantity}</td>
+        <td>${formatINR(r.price)}</td>
+        <td>${formatINR(r.grossAmount)}</td>
+        <td>${formatINR(r.charges)}</td>
+        <td class="${r.netCashFlow >= 0 ? 'amount-positive' : 'amount-negative'}">${formatINR(r.netCashFlow)}</td>
+        <td class="audit-row"><span class="audit-tag auto">${r.source}</span></td>
+        <td><button class="btn-icon" onclick="deleteTransaction('${r.id}')" title="Delete transaction">✕</button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+  updateDeleteSelectedBtn();
+}
+
+function deleteTransaction(id) {
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  updateStockFilter();
+  renderTransactions();
+  showToast('Transaction deleted', 'info');
+}
+
+function toggleSelectAllTxns(checked) {
+  document.querySelectorAll('.txn-checkbox').forEach(cb => { cb.checked = checked; });
+  updateDeleteSelectedBtn();
+}
+
+function onTxnCheckboxChange() {
+  const boxes = document.querySelectorAll('.txn-checkbox');
+  const allChecked = boxes.length > 0 && [...boxes].every(cb => cb.checked);
+  const selectAll = document.getElementById('txnSelectAll');
+  if (selectAll) selectAll.checked = allChecked;
+  updateDeleteSelectedBtn();
+}
+
+function updateDeleteSelectedBtn() {
+  const checked = document.querySelectorAll('.txn-checkbox:checked');
+  const btn = document.getElementById('deleteSelectedBtn');
+  if (checked.length > 0) {
+    btn.style.display = 'inline-flex';
+    btn.textContent = `Delete Selected (${checked.length})`;
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+function deleteSelectedTransactions() {
+  const checked = document.querySelectorAll('.txn-checkbox:checked');
+  const ids = new Set([...checked].map(cb => cb.dataset.id));
+  if (ids.size === 0) return;
+  if (!confirm(`Delete ${ids.size} transaction(s)?`)) return;
+  state.transactions = state.transactions.filter(t => !ids.has(t.id));
+  updateStockFilter();
+  renderTransactions();
+  showToast(`${ids.size} transaction(s) deleted`, 'info');
+}
+
+function deleteAllTransactions() {
+  if (!confirm(`Delete all ${state.transactions.length} transactions? This cannot be undone.`)) return;
+  state.transactions = [];
+  state.holdings = [];
+  updateStockFilter();
+  renderTransactions();
+  renderHoldings();
+  showToast('All transactions deleted', 'info');
+}
+
+function getFilteredTransactions() {
+  let txns = [...state.transactions];
+  const broker = document.getElementById('filterBroker').value;
+  const type = document.getElementById('filterType').value;
+  const stock = document.getElementById('filterStock').value;
+  const dateFrom = document.getElementById('filterDateFrom').value;
+  const dateTo = document.getElementById('filterDateTo').value;
+
+  if (broker) txns = txns.filter(t => t.broker === broker);
+  if (type) txns = txns.filter(t => t.txnType === type);
+  if (stock) txns = txns.filter(t => t.symbol === stock);
+  if (dateFrom) txns = txns.filter(t => t.tradeDate >= new Date(dateFrom));
+  if (dateTo) txns = txns.filter(t => t.tradeDate <= new Date(dateTo));
+  return txns;
+}
+
+function updateStockFilter() {
+  const symbols = [...new Set(state.transactions.map(t => t.symbol))].sort();
+  const sel = document.getElementById('filterStock');
+  sel.innerHTML = '<option value="">All</option>' + symbols.map(s => `<option>${s}</option>`).join('');
+}
+
+function resetFilters() {
+  document.getElementById('filterBroker').value = '';
+  document.getElementById('filterType').value = '';
+  document.getElementById('filterStock').value = '';
+  document.getElementById('filterDateFrom').value = '';
+  document.getElementById('filterDateTo').value = '';
+  renderTransactions();
+}
+
+// Filter change listeners
+['filterBroker', 'filterType', 'filterStock', 'filterDateFrom', 'filterDateTo'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderTransactions);
+});
+
+function updateTransactionsUI() {
+  renderTransactions();
+}
+
+// ===================================================================
+// HOLDINGS MANAGEMENT
+// ===================================================================
+function addHolding() {
+  const symbol = document.getElementById('holdingSymbol').value.trim().toUpperCase();
+  const qty = parseFloat(document.getElementById('holdingQty').value) || 0;
+  const price = parseFloat(document.getElementById('holdingPrice').value) || 0;
+  const broker = document.getElementById('holdingBroker').value;
+
+  if (!symbol || qty <= 0 || price <= 0) {
+    showToast('Enter symbol, quantity, and price', 'warning');
+    return;
+  }
+
+  // Check if already exists, update if so
+  const existing = state.holdings.find(h => h.symbol === symbol && h.broker === broker);
+  if (existing) {
+    existing.qty = qty;
+    existing.price = price;
+    existing.value = qty * price;
+  } else {
+    state.holdings.push({ symbol, qty, price, broker, value: qty * price });
+  }
+
+  document.getElementById('holdingSymbol').value = '';
+  document.getElementById('holdingQty').value = '';
+  document.getElementById('holdingPrice').value = '';
+  renderHoldings();
+  showToast(`Holding added: ${symbol}`, 'success');
+}
+
+function computeHoldingsFromTxns() {
+  // Compute open positions from transactions
+  const positions = {};
+  const sorted = [...state.transactions].sort((a, b) => a.tradeDate - b.tradeDate);
+
+  for (const t of sorted) {
+    const key = t.symbol + '|' + t.broker;
+    if (!positions[key]) positions[key] = { symbol: t.symbol, broker: t.broker, qty: 0, totalCost: 0 };
+    if (t.txnType === 'buy') {
+      positions[key].totalCost += t.quantity * t.price;
+      positions[key].qty += t.quantity;
+    } else if (t.txnType === 'sell') {
+      if (positions[key].qty > 0) {
+        const avgCost = positions[key].totalCost / positions[key].qty;
+        positions[key].totalCost -= t.quantity * avgCost;
+      }
+      positions[key].qty -= t.quantity;
+    }
+  }
+
+  // Keep only open positions
+  const openPositions = Object.values(positions).filter(p => p.qty > 0.001);
+
+  if (openPositions.length === 0) {
+    showToast('No open positions found — all positions are closed', 'info');
+    return;
+  }
+
+  // Merge with existing manual holdings (keep manual prices)
+  for (const pos of openPositions) {
+    const existing = state.holdings.find(h => h.symbol === pos.symbol && h.broker === pos.broker);
+    if (existing) {
+      existing.qty = Math.round(pos.qty * 100) / 100;
+      existing.value = existing.qty * existing.price;
+    } else {
+      const avgPrice = pos.qty > 0 ? pos.totalCost / pos.qty : 0;
+      state.holdings.push({
+        symbol: pos.symbol,
+        broker: pos.broker,
+        qty: Math.round(pos.qty * 100) / 100,
+        price: Math.round(avgPrice * 100) / 100,
+        value: Math.round(pos.qty * avgPrice * 100) / 100
+      });
+    }
+  }
+
+  renderHoldings();
+  showToast(`Computed ${openPositions.length} open positions. Fetching live prices from Screener.in...`, 'info');
+  showHoldingsWarning('Holdings quantities computed from transactions. Fetching current market prices from Screener.in...');
+
+  // Auto-fetch live prices
+  fetchAllLivePrices();
+}
+
+function showHoldingsWarning(msg) {
+  document.getElementById('holdingsWarning').style.display = 'flex';
+  document.getElementById('holdingsWarningText').textContent = msg;
+}
+
+function renderHoldings() {
+  const table = document.getElementById('holdingsTable');
+  if (state.holdings.length === 0) {
+    table.innerHTML = '<p style="color:var(--text-secondary);padding:1rem;">No holdings added yet.</p>';
+    return;
+  }
+
+  const totalValue = state.holdings.reduce((s, h) => s + h.value, 0);
+  table.innerHTML = `<table>
+    <thead><tr><th>Symbol</th><th>Broker</th><th>Qty</th><th>Current Price (₹)</th><th>Source</th><th>Value (₹)</th><th>Weight</th><th></th></tr></thead>
+    <tbody>
+      ${state.holdings.map((h, i) => `<tr>
+        <td><strong>${h.symbol}</strong></td>
+        <td><span class="badge badge-${h.broker.toLowerCase()}">${h.broker}</span></td>
+        <td>${h.qty}</td>
+        <td><input type="number" step="0.01" value="${h.price}" onchange="updateHoldingPrice(${i}, this.value)" style="width:100px;padding:0.3rem;border:1px solid var(--border);border-radius:4px;background:var(--bg-input);color:var(--text-primary);font-size:0.82rem;"></td>
+        <td>
+          ${h.priceSource === 'screener' ? '<span class="badge" style="background:var(--green-bg);color:var(--green);">Live</span>' : h.priceSource === 'fetching' ? '<span class="badge" style="background:var(--yellow-bg);color:var(--yellow);">...</span>' : h.priceSource === 'failed' ? '<span class="badge" style="background:var(--red-bg);color:var(--red);">Failed</span> <button class="btn-icon" onclick="fetchSinglePrice(${i})" title="Retry fetch" style="font-size:0.75rem;">↻</button>' : '<button class="btn btn-sm" onclick="fetchSinglePrice(${i})" style="padding:0.15rem 0.5rem;font-size:0.72rem;">Fetch</button>'}
+        </td>
+        <td>${formatINR(h.value)}</td>
+        <td>${totalValue > 0 ? (h.value / totalValue * 100).toFixed(1) + '%' : '—'}</td>
+        <td><button class="btn-icon" onclick="removeHolding(${i})" title="Remove">✕</button></td>
+      </tr>`).join('')}
+      <tr style="font-weight:600;border-top:2px solid var(--border);">
+        <td colspan="5">Total</td>
+        <td>${formatINR(totalValue)}</td>
+        <td>100%</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>`;
+}
+
+function updateHoldingPrice(idx, val) {
+  state.holdings[idx].price = parseFloat(val) || 0;
+  state.holdings[idx].value = state.holdings[idx].qty * state.holdings[idx].price;
+  renderHoldings();
+}
+
+function removeHolding(idx) {
+  state.holdings.splice(idx, 1);
+  renderHoldings();
+}
+
+// ===================================================================
+// LIVE PRICE FETCH FROM SCREENER.IN
+// ===================================================================
+const CORS_PROXIES = [
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+];
+
+// Skip indices and non-equity symbols
+const SKIP_SYMBOLS = new Set(['NIFTY', 'BANKNIFTY', 'NIFTY50', 'SENSEX']);
+
+// Known ticker renames / aliases that Screener.in won't resolve via search
+const TICKER_ALIASES = {
+  'DAAWAT': 'LTFOODS',
+  'ZOMATO': 'ETERNAL',
+  'MOTHERSUMI': 'MOTHERSON',
+  'MOTHERSUMIWD': 'MOTHERSON',
+  'HDFCAMC': 'HDFCAMC',
+  'LTTS': 'LTTS',
+  'MINDTREE': 'LTIM',
+  'MCDOWELL-N': 'UNITDSPR',
+  'TATAMOTORS': 'TMCV',
+  'IDFCFIRSTB': 'IDFCFIRSTB',
+  'SBICARD': 'SBICARD',
+  'IDEA': 'VIL',
+  'RUCHI SOYA': 'PATANJALI',
+};
+
+// Cache: symbol → screener.in slug (resolved via search API)
+const screenerSlugCache = {};
+
+async function proxyFetch(url, timeoutMs = 8000) {
+  for (const proxyFn of CORS_PROXIES) {
+    try {
+      const resp = await fetch(proxyFn(url), { signal: AbortSignal.timeout(timeoutMs) });
+      if (resp.ok) return resp;
+    } catch (e) { continue; }
+  }
+  return null;
+}
+
+function extractPriceFromHTML(html) {
+  const match = html.match(/Current Price[\s\S]*?<span class="number">([\d,]+(?:\.\d+)?)<\/span>/);
+  if (match) {
+    const price = parseFloat(match[1].replace(/,/g, ''));
+    if (price > 0) return price;
+  }
+  return null;
+}
+
+// Resolve a symbol to a screener.in slug using their search API
+async function resolveScreenerSlug(symbol) {
+  if (screenerSlugCache[symbol] !== undefined) return screenerSlugCache[symbol];
+
+  // Check known aliases first (ticker renames, brand names)
+  if (TICKER_ALIASES[symbol]) {
+    const alias = TICKER_ALIASES[symbol];
+    console.log(`[Portfolio XIRR] Using known alias: ${symbol} → ${alias}`);
+    screenerSlugCache[symbol] = alias;
+    return alias;
+  }
+
+  // First try the symbol directly
+  const directUrl = `https://www.screener.in/company/${symbol}/`;
+  const directResp = await proxyFetch(directUrl);
+  if (directResp) {
+    const html = await directResp.text();
+    if (extractPriceFromHTML(html) !== null) {
+      screenerSlugCache[symbol] = symbol;
+      return symbol;
+    }
+  }
+
+  // Build search queries from the symbol:
+  // "PIRAMALENTERLTD" → try "PIRAMAL", "PIRAMALENTER"
+  // "HCLTECHNO" → try "HCL TECH", "HCLTECH"
+  // "TATAMOTORS" → try "TATA MOTORS", "TATAMOTORS"
+  const searchQueries = buildSearchQueries(symbol);
+
+  for (const query of searchQueries) {
+    try {
+      const searchUrl = `https://www.screener.in/api/company/search/?q=${encodeURIComponent(query)}`;
+      const resp = await proxyFetch(searchUrl);
+      if (!resp) continue;
+      const data = await resp.json();
+      if (data.length > 0) {
+        // Extract slug from URL like "/company/HCLTECH/consolidated/" or "/company/HCLTECH/"
+        const urlMatch = data[0].url.match(/\/company\/([^\/]+)\//);
+        if (urlMatch) {
+          const slug = urlMatch[1];
+          console.log(`[Portfolio XIRR] Resolved ${symbol} → ${slug} (${data[0].name}) via search "${query}"`);
+          screenerSlugCache[symbol] = slug;
+          return slug;
+        }
+      }
+    } catch (e) { continue; }
+  }
+
+  // Nothing found
+  console.log(`[Portfolio XIRR] Could not resolve ${symbol} on Screener.in`);
+  screenerSlugCache[symbol] = null;
+  return null;
+}
+
+function buildSearchQueries(symbol) {
+  const queries = [];
+  // Clean: remove common suffixes
+  const clean = symbol.replace(/(LIMITED|LTD|LIMI?|ENTER|ENTERP|ENTERPRISES?|CORPORATION|CORP|INDUSTRIES|INDS?|PHARMA|INTERNATIONAL|INTL?)$/i, '').trim();
+
+  // Common English words that appear inside concatenated company names
+  const COMMON_WORDS = ['OF', 'AND', 'THE', 'BANK', 'INDIA', 'TECH', 'TECHNOLOGIES', 'MOTORS', 'PAINTS',
+    'FINANCE', 'FINANCIAL', 'HOLDINGS', 'LIFE', 'SCIENCES', 'FOODS', 'STEEL', 'POWER', 'ENERGY',
+    'PHARMA', 'HEALTH', 'CARE', 'AUTO', 'CEMENT', 'OIL', 'GAS', 'INFRA', 'MULTI', 'NATIONAL'];
+
+  // Try splitting at known word boundaries
+  let wordSplit = clean;
+  for (const w of COMMON_WORDS) {
+    const re = new RegExp(`(${w})`, 'gi');
+    wordSplit = wordSplit.replace(re, ' $1 ');
+  }
+  wordSplit = wordSplit.replace(/\s+/g, ' ').trim();
+
+  // Known company name prefixes for splitting
+  const PREFIXES = ['TATA', 'HDFC', 'ICICI', 'BAJAJ', 'RELIANCE', 'ASIAN', 'PIRAMAL', 'GLENMARK',
+    'NARAYANA', 'EQUITAS', 'MARUTI', 'KOTAK', 'AXIS', 'WIPRO', 'HCL', 'TCS', 'SBI', 'ULTRA',
+    'ADANI', 'BHARTI', 'DABUR', 'GODREJ', 'HAVELLS', 'HERO', 'HINDALCO', 'LARSEN', 'LUPIN',
+    'MAHINDRA', 'NESTLE', 'PDS', 'PIDILITE', 'SUN', 'TITAN', 'VEDANTA', 'ZOMATO', 'INFOSYS',
+    'DIVIS', 'CIPLA', 'DMART', 'BANDHAN', 'CANARA', 'CENTRAL', 'UNION', 'INDIAN', 'PUNJAB',
+    'JUBILANT', 'MUTHOOT', 'MANAPPURAM', 'POLYCAB', 'VOLTAS', 'CROMPTON', 'COFORGE'];
+
+  const prefixSplit = clean.replace(
+    new RegExp(`^(${PREFIXES.join('|')})`, 'i'), '$1 '
+  ).trim();
+
+  queries.push(clean);
+  if (wordSplit !== clean) queries.push(wordSplit);
+  if (prefixSplit !== clean) queries.push(prefixSplit);
+
+  // Try just the first word after word-splitting
+  const firstWord = wordSplit.split(/\s+/)[0];
+  if (firstWord && firstWord !== clean && firstWord.length >= 3) queries.push(firstWord);
+
+  // Try first N characters
+  if (clean.length > 6) queries.push(clean.substring(0, Math.min(10, clean.length)));
+  if (clean.length > 10) queries.push(clean.substring(0, 6));
+
+  // Try with spaces inserted before common endings
+  const endingSplit = clean.replace(/(FASHIONS?|SOLUTIONS?|SERVICES?|SYSTEMS?|VENTURES?|CAPITAL|GLOBAL|LABS?)$/i, ' $1').trim();
+  if (endingSplit !== clean) queries.push(endingSplit);
+
+  // Deduplicate and filter empties
+  return [...new Set(queries)].filter(q => q.length >= 2);
+}
+
+async function fetchPriceFromScreener(symbol) {
+  if (SKIP_SYMBOLS.has(symbol)) return null;
+
+  const slug = await resolveScreenerSlug(symbol);
+  if (!slug) return null;
+
+  // If we already got the price during slug resolution (cache hit = direct worked), fetch again
+  const screenerUrl = `https://www.screener.in/company/${slug}/`;
+  const resp = await proxyFetch(screenerUrl);
+  if (!resp) return null;
+
+  const html = await resp.text();
+  return extractPriceFromHTML(html);
+}
+
+async function fetchSinglePrice(idx) {
+  const h = state.holdings[idx];
+  if (!h) return;
+  h.priceSource = 'fetching';
+  renderHoldings();
+
+  const price = await fetchPriceFromScreener(h.symbol);
+  if (price !== null) {
+    h.price = price;
+    h.value = Math.round(h.qty * price * 100) / 100;
+    h.priceSource = 'screener';
+    showToast(`${h.symbol}: ₹${price.toLocaleString('en-IN')} from Screener.in`, 'success');
+  } else {
+    h.priceSource = 'failed';
+    showToast(`Could not fetch price for ${h.symbol}`, 'error');
+  }
+  renderHoldings();
+}
+
+async function fetchAllLivePrices() {
+  if (state.holdings.length === 0) {
+    showToast('No holdings to fetch prices for', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('fetchPricesBtn');
+  btn.disabled = true;
+  btn.textContent = 'Fetching...';
+
+  // Mark all as fetching
+  state.holdings.forEach(h => { h.priceSource = 'fetching'; });
+  renderHoldings();
+
+  // Unique symbols to avoid duplicate fetches (across brokers)
+  const uniqueSymbols = [...new Set(state.holdings.map(h => h.symbol))];
+  let successCount = 0;
+  let failCount = 0;
+
+  // Fetch in batches of 3 for speed
+  const BATCH_SIZE = 3;
+  for (let i = 0; i < uniqueSymbols.length; i += BATCH_SIZE) {
+    const batch = uniqueSymbols.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(batch.map(async symbol => {
+      const price = await fetchPriceFromScreener(symbol);
+      return { symbol, price };
+    }));
+
+    for (const { symbol, price } of results) {
+      state.holdings.forEach(h => {
+        if (h.symbol === symbol) {
+          if (price !== null) {
+            h.price = price;
+            h.value = Math.round(h.qty * price * 100) / 100;
+            h.priceSource = 'screener';
+          } else {
+            h.priceSource = 'failed';
+          }
+        }
+      });
+      if (price !== null) successCount++;
+      else failCount++;
+    }
+    renderHoldings();
+
+    // Small delay between batches
+    if (i + BATCH_SIZE < uniqueSymbols.length) {
+      await new Promise(r => setTimeout(r, 300));
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Fetch Live Prices';
+
+  if (successCount > 0 && failCount === 0) {
+    showToast(`All ${successCount} prices fetched from Screener.in`, 'success');
+    document.getElementById('holdingsWarning').style.display = 'none';
+  } else if (successCount > 0) {
+    showToast(`${successCount} fetched, ${failCount} failed — update failed ones manually`, 'warning');
+  } else {
+    showToast('Could not fetch prices. CORS proxies may be down — enter prices manually.', 'error');
+  }
+
+  // Refresh dashboard if it's active
+  recalcDashboard();
+  renderStockAnalysis();
+}
+
+async function handleHoldingsFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  try {
+    const data = await readFile(file, ext);
+    const normHeaders = data.headers.map(h => normalizeStr(h));
+
+    // Try to find symbol, qty, price columns
+    const symIdx = normHeaders.findIndex(h => h.includes('symbol') || h.includes('stock') || h.includes('company') || h.includes('scrip') || h.includes('tradingsymbol'));
+    const qtyIdx = normHeaders.findIndex(h => h.includes('quantity') || h.includes('qty') || h.includes('holdings'));
+    const priceIdx = normHeaders.findIndex(h => h.includes('price') || h.includes('ltp') || h.includes('closeprice') || h.includes('currentvalue') || h.includes('lastprice') || h.includes('close'));
+
+    if (symIdx < 0 || qtyIdx < 0) {
+      showToast('Could not detect symbol and quantity columns in holdings file', 'error');
+      return;
+    }
+
+    let count = 0;
+    for (const row of data.rows) {
+      const symbol = cleanSymbol(row[data.headers[symIdx]] || '');
+      const qty = parseFloat((row[data.headers[qtyIdx]] || '0').toString().replace(/,/g, '')) || 0;
+      const price = priceIdx >= 0 ? parseFloat((row[data.headers[priceIdx]] || '0').toString().replace(/,/g, '')) || 0 : 0;
+
+      if (!symbol || qty <= 0) continue;
+
+      const existing = state.holdings.find(h => h.symbol === symbol);
+      if (existing) {
+        existing.qty = qty;
+        if (price > 0) existing.price = price;
+        existing.value = existing.qty * existing.price;
+      } else {
+        state.holdings.push({ symbol, qty, price, broker: 'Unknown', value: qty * price });
+      }
+      count++;
+    }
+
+    renderHoldings();
+    showToast(`Imported ${count} holdings from ${file.name}`, 'success');
+    if (priceIdx < 0) showHoldingsWarning('Prices could not be detected in the holdings file. Please enter current market prices manually.');
+  } catch (err) {
+    showToast('Error reading holdings file: ' + err.message, 'error');
+  }
+}
+
+// Set default valuation date
+document.getElementById('valuationDate').value = state.valuationDate;
+document.getElementById('valuationDate').addEventListener('change', e => { state.valuationDate = e.target.value; });
+
+// ===================================================================
+// XIRR ENGINE
+// ===================================================================
+function calculateXIRR(cashFlows, guess = 0.1) {
+  // cashFlows: [{date: Date, amount: number}, ...]
+  // Returns annualized rate or null if fails
+  if (!cashFlows || cashFlows.length < 2) return null;
+
+  // Check we have both positive and negative cash flows
+  const hasNeg = cashFlows.some(cf => cf.amount < 0);
+  const hasPos = cashFlows.some(cf => cf.amount > 0);
+  if (!hasNeg || !hasPos) return null;
+
+  const dates = cashFlows.map(cf => cf.date);
+  const amounts = cashFlows.map(cf => cf.amount);
+  const d0 = dates[0];
+
+  function npv(rate) {
+    let sum = 0;
+    for (let i = 0; i < amounts.length; i++) {
+      const years = daysBetween(d0, dates[i]) / 365.0;
+      sum += amounts[i] / Math.pow(1 + rate, years);
+    }
+    return sum;
+  }
+
+  function dnpv(rate) {
+    let sum = 0;
+    for (let i = 0; i < amounts.length; i++) {
+      const years = daysBetween(d0, dates[i]) / 365.0;
+      if (years !== 0) {
+        sum -= years * amounts[i] / Math.pow(1 + rate, years + 1);
+      }
+    }
+    return sum;
+  }
+
+  // Newton-Raphson
+  let rate = guess;
+  const MAX_ITER = 200;
+  const TOL = 1e-10;
+
+  for (let i = 0; i < MAX_ITER; i++) {
+    const f = npv(rate);
+    const df = dnpv(rate);
+    if (Math.abs(df) < 1e-14) break;
+    const newRate = rate - f / df;
+    if (Math.abs(newRate - rate) < TOL) return newRate;
+    rate = newRate;
+    if (rate < -0.999) rate = -0.99;
+    if (rate > 100) rate = 10;
+  }
+
+  // Fallback: bisection method
+  let lo = -0.99, hi = 10;
+  for (let i = 0; i < 500; i++) {
+    const mid = (lo + hi) / 2;
+    const val = npv(mid);
+    if (Math.abs(val) < TOL) return mid;
+    if (val > 0) lo = mid;
+    else hi = mid;
+  }
+
+  const finalRate = (lo + hi) / 2;
+  return Math.abs(npv(finalRate)) < 0.01 ? finalRate : null;
+}
+
+function buildCashFlows(transactions, holdings, valuationDate, brokerFilter, stockFilter, dateFrom, dateTo) {
+  let txns = [...transactions].sort((a, b) => a.tradeDate - b.tradeDate);
+
+  if (brokerFilter) txns = txns.filter(t => t.broker === brokerFilter);
+  if (stockFilter) txns = txns.filter(t => t.symbol === stockFilter);
+  if (dateFrom) txns = txns.filter(t => t.tradeDate >= dateFrom);
+  if (dateTo) txns = txns.filter(t => t.tradeDate <= dateTo);
+
+  const cashFlows = txns.map(t => ({ date: t.tradeDate, amount: t.netCashFlow }));
+
+  // Add terminal value from holdings
+  const valDate = parseDate(valuationDate) || new Date();
+  let relevantHoldings = [...holdings];
+  if (brokerFilter) relevantHoldings = relevantHoldings.filter(h => h.broker === brokerFilter);
+  if (stockFilter) relevantHoldings = relevantHoldings.filter(h => h.symbol === stockFilter);
+
+  const totalHoldingsValue = relevantHoldings.reduce((s, h) => s + h.value, 0);
+  if (totalHoldingsValue > 0) {
+    cashFlows.push({ date: valDate, amount: totalHoldingsValue });
+  }
+
+  return cashFlows;
+}
+
+// ===================================================================
+// DASHBOARD
+// ===================================================================
+function recalcDashboard() {
+  if (state.transactions.length === 0) {
+    document.getElementById('dashboardEmpty').style.display = 'block';
+    document.getElementById('dashboardContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('dashboardEmpty').style.display = 'none';
+  document.getElementById('dashboardContent').style.display = 'block';
+
+  const brokerFilter = document.getElementById('dashBrokerFilter').value;
+  const period = document.getElementById('dashPeriodFilter').value;
+
+  // Handle custom date range visibility
+  document.getElementById('dashCustomDates').style.display = period === 'custom' ? 'flex' : 'none';
+
+  let dateFrom = null, dateTo = null;
+  if (period === '1y') dateFrom = new Date(new Date().setFullYear(new Date().getFullYear() - 1));
+  else if (period === '3y') dateFrom = new Date(new Date().setFullYear(new Date().getFullYear() - 3));
+  else if (period === 'custom') {
+    dateFrom = document.getElementById('dashDateFrom').value ? new Date(document.getElementById('dashDateFrom').value) : null;
+    dateTo = document.getElementById('dashDateTo').value ? new Date(document.getElementById('dashDateTo').value) : null;
+  }
+
+  let txns = [...state.transactions];
+  if (brokerFilter) txns = txns.filter(t => t.broker === brokerFilter);
+  if (dateFrom) txns = txns.filter(t => t.tradeDate >= dateFrom);
+  if (dateTo) txns = txns.filter(t => t.tradeDate <= dateTo);
+
+  // Calculate metrics
+  const buys = txns.filter(t => t.txnType === 'buy');
+  const sells = txns.filter(t => t.txnType === 'sell');
+  const dividends = txns.filter(t => t.txnType === 'dividend');
+
+  const totalInvested = buys.reduce((s, t) => s + t.grossAmount, 0);
+  const totalSold = sells.reduce((s, t) => s + t.grossAmount, 0);
+  const totalDividends = dividends.reduce((s, t) => s + t.grossAmount, 0);
+  const totalCharges = txns.reduce((s, t) => s + t.charges, 0);
+
+  let relevantHoldings = [...state.holdings];
+  if (brokerFilter) relevantHoldings = relevantHoldings.filter(h => h.broker === brokerFilter);
+  const currentValue = relevantHoldings.reduce((s, h) => s + h.value, 0);
+
+  const realizedGain = totalSold + totalDividends - totalCharges;
+  // For unrealized: current value - remaining cost basis
+  const netInvested = totalInvested - totalSold;
+  const unrealizedGain = currentValue - Math.max(netInvested, 0);
+  const absoluteReturn = realizedGain + unrealizedGain;
+
+  // Update metric cards
+  document.getElementById('metricInvested').textContent = formatINR(totalInvested);
+  document.getElementById('metricCurrent').textContent = formatINR(currentValue);
+
+  const mRealized = document.getElementById('metricRealized');
+  mRealized.textContent = formatINR(realizedGain);
+  mRealized.className = 'metric-value ' + (realizedGain >= 0 ? 'metric-positive' : 'metric-negative');
+  document.getElementById('metricRealizedPct').textContent = totalInvested > 0 ? formatPct(realizedGain / totalInvested * 100) : '';
+
+  const mUnrealized = document.getElementById('metricUnrealized');
+  mUnrealized.textContent = formatINR(unrealizedGain);
+  mUnrealized.className = 'metric-value ' + (unrealizedGain >= 0 ? 'metric-positive' : 'metric-negative');
+  document.getElementById('metricUnrealizedPct').textContent = netInvested > 0 ? formatPct(unrealizedGain / netInvested * 100) : '';
+
+  const mAbsReturn = document.getElementById('metricAbsReturn');
+  mAbsReturn.textContent = formatINR(absoluteReturn);
+  mAbsReturn.className = 'metric-value ' + (absoluteReturn >= 0 ? 'metric-positive' : 'metric-negative');
+  document.getElementById('metricAbsReturnPct').textContent = totalInvested > 0 ? formatPct(absoluteReturn / totalInvested * 100) : '';
+
+  // Calculate XIRR
+  const cashFlows = buildCashFlows(state.transactions, state.holdings, state.valuationDate, brokerFilter, null, dateFrom, dateTo);
+  const xirr = calculateXIRR(cashFlows);
+  const mXirr = document.getElementById('metricXIRR');
+  if (xirr !== null) {
+    mXirr.textContent = formatPct(xirr * 100);
+    mXirr.className = 'metric-value ' + (xirr >= 0 ? 'metric-positive' : 'metric-negative');
+  } else {
+    mXirr.textContent = '—';
+    mXirr.className = 'metric-value metric-neutral';
+  }
+  document.getElementById('metricXIRRPeriod').textContent = period === 'all' ? 'Since inception' : period === '1y' ? 'Last 1 year' : period === '3y' ? 'Last 3 years' : 'Custom period';
+
+  // Broker-wise XIRR cards
+  renderBrokerXirrCards(dateFrom, dateTo);
+
+  // Charts
+  renderCharts(txns, brokerFilter, dateFrom, dateTo);
+}
+
+function renderBrokerXirrCards(dateFrom, dateTo) {
+  const brokers = [...new Set(state.transactions.map(t => t.broker))];
+  const container = document.getElementById('brokerXirrCards');
+
+  if (brokers.length <= 1) { container.innerHTML = ''; return; }
+
+  container.innerHTML = brokers.map(broker => {
+    const cf = buildCashFlows(state.transactions, state.holdings, state.valuationDate, broker, null, dateFrom, dateTo);
+    const xirr = calculateXIRR(cf);
+    const brokerTxns = state.transactions.filter(t => t.broker === broker);
+    const invested = brokerTxns.filter(t => t.txnType === 'buy').reduce((s, t) => s + t.grossAmount, 0);
+    return `<div class="metric-card">
+      <div class="metric-label"><span class="badge badge-${broker.toLowerCase()}">${broker}</span> XIRR</div>
+      <div class="metric-value ${xirr !== null ? (xirr >= 0 ? 'metric-positive' : 'metric-negative') : 'metric-neutral'}">
+        ${xirr !== null ? formatPct(xirr * 100) : '—'}
+      </div>
+      <div class="metric-sub">Invested: ${formatINR(invested)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ===================================================================
+// CHARTS
+// ===================================================================
+function renderCharts(txns, brokerFilter, dateFrom, dateTo) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const textColor = isDark ? '#8b949e' : '#57606a';
+
+  Chart.defaults.color = textColor;
+  Chart.defaults.borderColor = gridColor;
+
+  // Destroy existing charts
+  Object.values(state.charts).forEach(c => c.destroy());
+  state.charts = {};
+
+  renderCashFlowChart(txns, gridColor, textColor);
+  renderBrokerAllocChart(txns);
+  renderBrokerXirrChart(dateFrom, dateTo);
+  renderWinnersLosersChart(txns, dateFrom, dateTo);
+}
+
+function renderCashFlowChart(txns, gridColor, textColor) {
+  const sorted = [...txns].sort((a, b) => a.tradeDate - b.tradeDate);
+  const monthly = {};
+  for (const t of sorted) {
+    const key = t.tradeDate.toISOString().slice(0, 7);
+    if (!monthly[key]) monthly[key] = { inflow: 0, outflow: 0 };
+    if (t.netCashFlow < 0) monthly[key].outflow += Math.abs(t.netCashFlow);
+    else monthly[key].inflow += t.netCashFlow;
+  }
+
+  const labels = Object.keys(monthly).sort();
+  const ctx = document.getElementById('chartCashFlow').getContext('2d');
+  state.charts.cashFlow = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels.map(l => { const [y, m] = l.split('-'); return new Date(y, m - 1).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }); }),
+      datasets: [
+        { label: 'Invested (Outflow)', data: labels.map(l => monthly[l].outflow), backgroundColor: 'rgba(248,81,73,0.7)' },
+        { label: 'Received (Inflow)', data: labels.map(l => monthly[l].inflow), backgroundColor: 'rgba(63,185,80,0.7)' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 12, padding: 8, font: { size: 11 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } },
+        y: { grid: { color: gridColor }, ticks: { callback: v => formatINR(v), font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function renderBrokerAllocChart(txns) {
+  const brokers = {};
+  for (const t of txns) {
+    if (t.txnType === 'buy') {
+      brokers[t.broker] = (brokers[t.broker] || 0) + t.grossAmount;
+    }
+  }
+  const labels = Object.keys(brokers);
+  const colors = { Zerodha: '#3886ff', Groww: '#00b74f', Upstox: '#9442ff', Unknown: '#8b949e' };
+
+  const ctx = document.getElementById('chartBrokerAlloc').getContext('2d');
+  state.charts.brokerAlloc = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: labels.map(l => brokers[l]), backgroundColor: labels.map(l => colors[l] || '#8b949e'), borderWidth: 0 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, font: { size: 12 } } },
+        tooltip: { callbacks: { label: ctx => `${ctx.label}: ${formatINR(ctx.raw)}` } }
+      }
+    }
+  });
+}
+
+function renderBrokerXirrChart(dateFrom, dateTo) {
+  const brokers = [...new Set(state.transactions.map(t => t.broker))];
+  const xirrValues = brokers.map(b => {
+    const cf = buildCashFlows(state.transactions, state.holdings, state.valuationDate, b, null, dateFrom, dateTo);
+    const x = calculateXIRR(cf);
+    return x !== null ? x * 100 : 0;
+  });
+  const colors = { Zerodha: '#3886ff', Groww: '#00b74f', Upstox: '#9442ff', Unknown: '#8b949e' };
+
+  const ctx = document.getElementById('chartBrokerXirr').getContext('2d');
+  state.charts.brokerXirr = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: brokers,
+      datasets: [{
+        label: 'XIRR %',
+        data: xirrValues,
+        backgroundColor: brokers.map(b => xirrValues[brokers.indexOf(b)] >= 0 ? 'rgba(63,185,80,0.7)' : 'rgba(248,81,73,0.7)'),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => formatPct(ctx.raw) } } },
+      scales: {
+        x: { ticks: { callback: v => v + '%', font: { size: 11 } } },
+        y: { ticks: { font: { size: 12, weight: 'bold' } } }
+      }
+    }
+  });
+}
+
+function renderWinnersLosersChart(txns, dateFrom, dateTo) {
+  const symbols = [...new Set(txns.map(t => t.symbol))];
+  const stockData = symbols.map(sym => {
+    const cf = buildCashFlows(state.transactions, state.holdings, state.valuationDate, null, sym, dateFrom, dateTo);
+    const xirr = calculateXIRR(cf);
+    const buys = txns.filter(t => t.symbol === sym && t.txnType === 'buy').reduce((s, t) => s + t.grossAmount, 0);
+    const sells = txns.filter(t => t.symbol === sym && t.txnType === 'sell').reduce((s, t) => s + t.grossAmount, 0);
+    const holding = state.holdings.filter(h => h.symbol === sym).reduce((s, h) => s + h.value, 0);
+    const gain = sells + holding - buys;
+    return { symbol: sym, xirr, gain };
+  }).filter(s => s.xirr !== null);
+
+  stockData.sort((a, b) => b.xirr - a.xirr);
+  const top = stockData.slice(0, 5);
+  const bottom = stockData.slice(-5).reverse();
+  const combined = [...top, ...bottom.filter(b => !top.includes(b))].slice(0, 10);
+
+  const ctx = document.getElementById('chartWinnersLosers').getContext('2d');
+  state.charts.winnersLosers = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: combined.map(s => s.symbol),
+      datasets: [{
+        label: 'XIRR %',
+        data: combined.map(s => s.xirr * 100),
+        backgroundColor: combined.map(s => s.xirr >= 0 ? 'rgba(63,185,80,0.7)' : 'rgba(248,81,73,0.7)'),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => formatPct(ctx.raw) } } },
+      scales: {
+        x: { ticks: { callback: v => v + '%', font: { size: 10 } } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+// ===================================================================
+// STOCK ANALYSIS
+// ===================================================================
+function renderStockAnalysis() {
+  if (state.transactions.length === 0) {
+    document.getElementById('analysisEmpty').style.display = 'block';
+    document.getElementById('analysisContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('analysisEmpty').style.display = 'none';
+  document.getElementById('analysisContent').style.display = 'block';
+
+  const brokerFilter = document.getElementById('analysisBrokerFilter').value;
+  const sortBy = document.getElementById('analysisSortBy').value;
+
+  let txns = [...state.transactions];
+  if (brokerFilter) txns = txns.filter(t => t.broker === brokerFilter);
+
+  const symbols = [...new Set(txns.map(t => t.symbol))];
+  const analysis = symbols.map(sym => {
+    const symTxns = txns.filter(t => t.symbol === sym);
+    const buys = symTxns.filter(t => t.txnType === 'buy');
+    const sells = symTxns.filter(t => t.txnType === 'sell');
+    const divs = symTxns.filter(t => t.txnType === 'dividend');
+    const totalBought = buys.reduce((s, t) => s + t.quantity, 0);
+    const totalSold = sells.reduce((s, t) => s + t.quantity, 0);
+    const invested = buys.reduce((s, t) => s + t.grossAmount, 0);
+    const received = sells.reduce((s, t) => s + t.grossAmount, 0) + divs.reduce((s, t) => s + t.grossAmount, 0);
+    const holdingQty = totalBought - totalSold;
+    const holding = state.holdings.filter(h => h.symbol === sym && (!brokerFilter || h.broker === brokerFilter));
+    const holdingValue = holding.reduce((s, h) => s + h.value, 0);
+    const gain = received + holdingValue - invested;
+    const brokers = [...new Set(symTxns.map(t => t.broker))];
+
+    const cf = buildCashFlows(state.transactions, state.holdings, state.valuationDate, brokerFilter || null, sym, null, null);
+    const xirr = calculateXIRR(cf);
+
+    const firstDate = buys.length ? buys.reduce((m, t) => t.tradeDate < m ? t.tradeDate : m, buys[0].tradeDate) : null;
+    const lastDate = symTxns.reduce((m, t) => t.tradeDate > m ? t.tradeDate : m, symTxns[0].tradeDate);
+
+    return { symbol: sym, brokers, invested, received, holdingQty: Math.round(holdingQty * 100) / 100, holdingValue, gain, xirr, firstDate, lastDate, txnCount: symTxns.length };
+  });
+
+  // Sort
+  if (sortBy === 'xirr') analysis.sort((a, b) => (b.xirr || -999) - (a.xirr || -999));
+  else if (sortBy === 'invested') analysis.sort((a, b) => b.invested - a.invested);
+  else if (sortBy === 'gain') analysis.sort((a, b) => b.gain - a.gain);
+  else analysis.sort((a, b) => a.symbol.localeCompare(b.symbol));
+
+  const table = document.getElementById('stockAnalysisTable');
+  table.innerHTML = `<table>
+    <thead><tr>
+      <th>Symbol</th><th>Broker(s)</th><th>Invested</th><th>Received</th><th>Open Qty</th><th>Holding Value</th><th>Gain/Loss</th><th>XIRR</th><th>First Trade</th><th>Trades</th>
+    </tr></thead>
+    <tbody>
+      ${analysis.map(a => `<tr>
+        <td><strong>${a.symbol}</strong></td>
+        <td>${a.brokers.map(b => `<span class="badge badge-${b.toLowerCase()}">${b}</span>`).join(' ')}</td>
+        <td>${formatINR(a.invested)}</td>
+        <td>${formatINR(a.received)}</td>
+        <td>${a.holdingQty > 0 ? a.holdingQty : '<span style="color:var(--text-muted)">Closed</span>'}</td>
+        <td>${a.holdingValue > 0 ? formatINR(a.holdingValue) : '—'}</td>
+        <td class="${a.gain >= 0 ? 'amount-positive' : 'amount-negative'}">${formatINR(a.gain)}</td>
+        <td class="${a.xirr !== null ? (a.xirr >= 0 ? 'amount-positive' : 'amount-negative') : ''}" style="font-weight:600;">${a.xirr !== null ? formatPct(a.xirr * 100) : '—'}</td>
+        <td>${fmtDateDisplay(a.firstDate)}</td>
+        <td>${a.txnCount}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ===================================================================
+// EXPORT
+// ===================================================================
+function exportTransactions() {
+  if (state.transactions.length === 0) { showToast('No transactions to export', 'warning'); return; }
+
+  const headers = ['Broker', 'Trade Date', 'Symbol', 'ISIN', 'Exchange', 'Segment', 'Type', 'Quantity', 'Price', 'Gross Amount', 'Charges', 'Net Cash Flow', 'Source', 'Audit'];
+  const rows = state.transactions.map(t => [
+    t.broker, fmtDate(t.tradeDate), t.symbol, t.isin, t.exchange, t.segment,
+    t.txnType, t.quantity, t.price, t.grossAmount, t.charges, t.netCashFlow, t.source, t.audit
+  ]);
+
+  const csv = [headers, ...rows].map(r => r.map(c => `"${(c || '').toString().replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `portfolio_transactions_${fmtDate(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Transactions exported', 'success');
+}
+
+// ===================================================================
+// DEMO DATA
+// ===================================================================
+function loadDemoData() {
+  state.transactions = [];
+  state.holdings = [];
+
+  const demoStocks = [
+    { symbol: 'RELIANCE', broker: 'Zerodha', isin: 'INE002A01018' },
+    { symbol: 'TCS', broker: 'Zerodha', isin: 'INE467B01029' },
+    { symbol: 'INFY', broker: 'Groww', isin: 'INE009A01021' },
+    { symbol: 'HDFCBANK', broker: 'Groww', isin: 'INE040A01034' },
+    { symbol: 'WIPRO', broker: 'Upstox', isin: 'INE075A01022' },
+    { symbol: 'ICICIBANK', broker: 'Upstox', isin: 'INE090A01021' },
+    { symbol: 'SBIN', broker: 'Zerodha', isin: 'INE062A01020' },
+    { symbol: 'TATAMOTORS', broker: 'Groww', isin: 'INE155A01022' },
+  ];
+
+  const startDate = new Date(2022, 0, 15);
+  const txns = [];
+
+  for (const stock of demoStocks) {
+    // Random buy transactions over 2 years
+    const numBuys = 3 + Math.floor(Math.random() * 5);
+    const basePrice = 500 + Math.random() * 2500;
+    let totalQty = 0;
+
+    for (let i = 0; i < numBuys; i++) {
+      const date = new Date(startDate.getTime() + Math.random() * 700 * 86400000);
+      const priceVariation = basePrice * (0.85 + Math.random() * 0.3);
+      const qty = Math.floor(5 + Math.random() * 20);
+      totalQty += qty;
+      const price = Math.round(priceVariation * 100) / 100;
+      const amount = qty * price;
+      const charges = Math.round(amount * 0.001 * 100) / 100;
+
+      txns.push({
+        id: uid(), broker: stock.broker, tradeDate: date, symbol: stock.symbol,
+        isin: stock.isin, exchange: 'NSE', segment: 'EQ', txnType: 'buy',
+        quantity: qty, price, grossAmount: amount, charges, netCashFlow: -(amount + charges),
+        source: 'demo', audit: 'demo data'
+      });
+    }
+
+    // Some sells
+    const numSells = Math.floor(Math.random() * 3);
+    for (let i = 0; i < numSells && totalQty > 5; i++) {
+      const date = new Date(startDate.getTime() + (400 + Math.random() * 400) * 86400000);
+      const priceVariation = basePrice * (0.95 + Math.random() * 0.4);
+      const qty = Math.floor(2 + Math.random() * (totalQty / 3));
+      totalQty -= qty;
+      const price = Math.round(priceVariation * 100) / 100;
+      const amount = qty * price;
+      const charges = Math.round(amount * 0.001 * 100) / 100;
+
+      txns.push({
+        id: uid(), broker: stock.broker, tradeDate: date, symbol: stock.symbol,
+        isin: stock.isin, exchange: 'NSE', segment: 'EQ', txnType: 'sell',
+        quantity: qty, price, grossAmount: amount, charges, netCashFlow: amount - charges,
+        source: 'demo', audit: 'demo data'
+      });
+    }
+
+    // Dividend
+    if (Math.random() > 0.5) {
+      const date = new Date(startDate.getTime() + (500 + Math.random() * 200) * 86400000);
+      const divAmount = Math.round(totalQty * (5 + Math.random() * 15) * 100) / 100;
+      txns.push({
+        id: uid(), broker: stock.broker, tradeDate: date, symbol: stock.symbol,
+        isin: stock.isin, exchange: 'NSE', segment: 'EQ', txnType: 'dividend',
+        quantity: 0, price: 0, grossAmount: divAmount, charges: 0, netCashFlow: divAmount,
+        source: 'demo', audit: 'demo data - dividend'
+      });
+    }
+
+    // Add holdings for open positions (price will be fetched live)
+    if (totalQty > 0) {
+      const avgCost = Math.round(basePrice * 100) / 100;
+      state.holdings.push({
+        symbol: stock.symbol, qty: totalQty, price: avgCost,
+        broker: stock.broker, value: Math.round(totalQty * avgCost * 100) / 100
+      });
+    }
+  }
+
+  state.transactions = txns;
+  deduplicateTransactions();
+  updateStockFilter();
+  renderTransactions();
+  renderHoldings();
+
+  showToast('Demo data loaded — fetching live prices from Screener.in...', 'info');
+  document.querySelector('[data-tab="dashboard"]').click();
+
+  // Auto-fetch live prices for demo holdings
+  fetchAllLivePrices();
+}
+
+// ===================================================================
+// INIT
+// ===================================================================
+document.getElementById('valuationDate').value = state.valuationDate;
+renderHoldings();
+</script>
+</body>
+</html>
