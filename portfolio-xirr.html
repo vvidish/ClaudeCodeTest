@@ -2136,14 +2136,52 @@ function calculateXIRR(cashFlows, guess = 0.1) {
 }
 
 function buildCashFlows(transactions, holdings, valuationDate, brokerFilter, stockFilter, dateFrom, dateTo) {
-  let txns = [...transactions].sort((a, b) => a.tradeDate - b.tradeDate);
+  let allTxns = [...transactions].sort((a, b) => a.tradeDate - b.tradeDate);
 
-  if (brokerFilter) txns = txns.filter(t => t.broker === brokerFilter);
-  if (stockFilter) txns = txns.filter(t => t.symbol === stockFilter);
-  if (dateFrom) txns = txns.filter(t => t.tradeDate >= dateFrom);
-  if (dateTo) txns = txns.filter(t => t.tradeDate <= dateTo);
+  if (brokerFilter) allTxns = allTxns.filter(t => t.broker === brokerFilter);
+  if (stockFilter) allTxns = allTxns.filter(t => t.symbol === stockFilter);
 
-  const cashFlows = txns.map(t => ({ date: t.tradeDate, amount: t.netCashFlow }));
+  // When a dateFrom filter is active, compute the portfolio value at that date
+  // from all prior transactions and inject it as an opening cash flow.
+  // This prevents inflated XIRR from ignoring earlier investments.
+  if (dateFrom) {
+    const priorTxns = allTxns.filter(t => t.tradeDate < dateFrom);
+    if (priorTxns.length > 0) {
+      // Build per-symbol holdings from prior transactions
+      const held = {};
+      for (const t of priorTxns) {
+        if (!held[t.symbol]) held[t.symbol] = { qty: 0, cost: 0 };
+        if (t.txnType === 'buy') {
+          held[t.symbol].qty += t.quantity;
+          held[t.symbol].cost += t.grossAmount;
+        } else if (t.txnType === 'sell') {
+          held[t.symbol].qty -= t.quantity;
+          held[t.symbol].cost -= t.grossAmount * (held[t.symbol].qty > 0 ? t.quantity / (held[t.symbol].qty + t.quantity) : 1);
+        }
+      }
+      // Use current holding prices where available, fall back to average cost
+      let openingValue = 0;
+      const holdingMap = {};
+      for (const h of holdings) holdingMap[h.symbol] = h;
+      for (const [sym, h] of Object.entries(held)) {
+        if (h.qty <= 0) continue;
+        const liveHolding = holdingMap[sym];
+        const pricePerShare = liveHolding ? liveHolding.value / liveHolding.qty : (h.cost / h.qty);
+        openingValue += h.qty * pricePerShare;
+      }
+      if (openingValue > 0) {
+        // Opening value is treated as a negative cash flow (money already invested at period start)
+        allTxns = [{ tradeDate: dateFrom, netCashFlow: -openingValue, txnType: 'opening', symbol: '_opening', quantity: 0, grossAmount: openingValue }].concat(allTxns.filter(t => t.tradeDate >= dateFrom));
+      } else {
+        allTxns = allTxns.filter(t => t.tradeDate >= dateFrom);
+      }
+    } else {
+      allTxns = allTxns.filter(t => t.tradeDate >= dateFrom);
+    }
+  }
+  if (dateTo) allTxns = allTxns.filter(t => t.tradeDate <= dateTo);
+
+  const cashFlows = allTxns.map(t => ({ date: t.tradeDate, amount: t.netCashFlow }));
 
   // Add terminal value from holdings
   const valDate = parseDate(valuationDate) || new Date();
