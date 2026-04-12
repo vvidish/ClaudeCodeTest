@@ -2549,12 +2549,18 @@ function renderStockAnalysis() {
     const brokers = [...new Set(symTxns.map(t => t.broker))];
 
     const cf = buildCashFlows(state.transactions, state.holdings, state.valuationDate, brokerFilter || null, sym, null, null);
-    const xirr = calculateXIRR(cf);
+    // Incomplete data: sold more than bought (missing earlier buy transactions)
+    const incompleteData = holdingQty < -0.01;
+    const xirr = incompleteData ? null : calculateXIRR(cf);
 
     const firstDate = buys.length ? buys.reduce((m, t) => t.tradeDate < m ? t.tradeDate : m, buys[0].tradeDate) : null;
     const lastDate = symTxns.reduce((m, t) => t.tradeDate > m ? t.tradeDate : m, symTxns[0].tradeDate);
 
-    return { symbol: sym, brokers, invested, received, holdingQty: Math.round(holdingQty * 100) / 100, holdingValue, gain, xirr, firstDate, lastDate, txnCount: symTxns.length };
+    // Holding period in days (for short-term annualization warning)
+    const holdingDays = firstDate && lastDate ? daysBetween(firstDate, lastDate) : 0;
+    const shortTerm = holdingDays < 90 && holdingQty <= 0;
+
+    return { symbol: sym, brokers, invested, received, holdingQty: Math.round(holdingQty * 100) / 100, holdingValue, gain, xirr, firstDate, lastDate, txnCount: symTxns.length, incompleteData, shortTerm, holdingDays: Math.round(holdingDays) };
   });
 
   // Sort
@@ -2574,10 +2580,10 @@ function renderStockAnalysis() {
         <td>${a.brokers.map(b => `<span class="badge badge-${b.toLowerCase()}">${b}</span>`).join(' ')}</td>
         <td>${formatINR(a.invested)}</td>
         <td>${formatINR(a.received)}</td>
-        <td>${a.holdingQty > 0 ? a.holdingQty : '<span style="color:var(--text-muted)">Closed</span>'}</td>
+        <td>${a.incompleteData ? '<span style="color:#e94560" title="Sold more than bought — missing earlier buy transactions">Incomplete</span>' : a.holdingQty > 0 ? a.holdingQty : '<span style="color:var(--text-muted)">Closed</span>'}</td>
         <td>${a.holdingValue > 0 ? formatINR(a.holdingValue) : '—'}</td>
-        <td class="${a.gain >= 0 ? 'amount-positive' : 'amount-negative'}">${formatINR(a.gain)}</td>
-        <td class="${a.xirr !== null ? (a.xirr >= 0 ? 'amount-positive' : 'amount-negative') : ''}" style="font-weight:600;">${a.xirr !== null ? formatPct(a.xirr * 100) : '—'}</td>
+        <td class="${a.gain >= 0 ? 'amount-positive' : 'amount-negative'}">${a.incompleteData ? '<span title="Gain/loss unreliable — incomplete transaction history">—</span>' : formatINR(a.gain)}</td>
+        <td class="${a.xirr !== null ? (a.xirr >= 0 ? 'amount-positive' : 'amount-negative') : ''}" style="font-weight:600;">${a.incompleteData ? '<span style="color:var(--text-muted)" title="XIRR unavailable — missing buy transactions">N/A</span>' : a.xirr !== null ? formatPct(a.xirr * 100) + (a.shortTerm ? ' <span style="color:var(--text-muted);font-size:0.75rem;font-weight:normal" title="Short holding period (' + a.holdingDays + ' days) — annualized XIRR may appear extreme">*</span>' : '') : '—'}</td>
         <td>${fmtDateDisplay(a.firstDate)}</td>
         <td>${a.txnCount}</td>
       </tr>`).join('')}
