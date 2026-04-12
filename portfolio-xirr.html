@@ -759,6 +759,16 @@ td.amount-negative { color: var(--red); }
     <!-- Broker XIRR Cards -->
     <div class="metrics-grid" id="brokerXirrCards" style="margin-bottom:1.5rem;"></div>
 
+    <!-- Benchmark Comparison -->
+    <div style="margin-bottom:1.5rem;">
+      <h3 style="font-size:1rem;color:var(--text-secondary);margin-bottom:0.75rem;">Benchmark Comparison <span style="font-size:0.75rem;font-weight:normal;">(if you had invested the same amounts on the same dates)</span></h3>
+      <div class="metrics-grid" id="benchmarkCards">
+        <div class="metric-card" style="border-color:#f0a500;"><div class="metric-label">vs Nifty 50</div><div class="metric-value metric-neutral" id="benchNifty50">...</div><div class="metric-sub" id="benchNifty50Alpha"></div></div>
+        <div class="metric-card" style="border-color:#00b4d8;"><div class="metric-label">vs Nifty Midcap 150</div><div class="metric-value metric-neutral" id="benchMidcap">...</div><div class="metric-sub" id="benchMidcapAlpha"></div></div>
+        <div class="metric-card" style="border-color:#9b5de5;"><div class="metric-label">vs BSE Sensex</div><div class="metric-value metric-neutral" id="benchSmallcap">...</div><div class="metric-sub" id="benchSmallcapAlpha"></div></div>
+      </div>
+    </div>
+
     <!-- Charts -->
     <div class="charts-grid">
       <div class="chart-card"><h3>Cash Flow Timeline</h3><div class="chart-wrapper"><canvas id="chartCashFlow"></canvas></div></div>
@@ -2307,6 +2317,151 @@ function buildCashFlows(transactions, holdings, valuationDate, brokerFilter, sto
 }
 
 // ===================================================================
+// BENCHMARK INDEX COMPARISON
+// ===================================================================
+const BENCHMARK_INDICES = [
+  { name: 'Nifty 50', ticker: '^NSEI', elemId: 'benchNifty50', alphaId: 'benchNifty50Alpha' },
+  { name: 'Nifty Midcap 150', ticker: 'NIFTYMIDCAP150.NS', elemId: 'benchMidcap', alphaId: 'benchMidcapAlpha' },
+  { name: 'BSE Sensex', ticker: '^BSESN', elemId: 'benchSmallcap', alphaId: 'benchSmallcapAlpha' },
+];
+
+const indexPriceCache = {}; // ticker → [{date, close}]
+
+async function fetchIndexPrices(ticker) {
+  if (indexPriceCache[ticker]) return indexPriceCache[ticker];
+
+  // Fetch ~10 years of daily data from Yahoo Finance
+  const now = Math.floor(Date.now() / 1000);
+  const tenYearsAgo = now - 10 * 365 * 86400;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?period1=${tenYearsAgo}&period2=${now}&interval=1d`;
+
+  try {
+    const resp = await proxyFetch(url, 12000);
+    if (!resp) return null;
+    const json = await resp.json();
+    const result = json?.chart?.result?.[0];
+    if (!result) return null;
+
+    const timestamps = result.timestamp;
+    const closes = result.indicators?.quote?.[0]?.close;
+    if (!timestamps || !closes) return null;
+
+    const prices = [];
+    for (let i = 0; i < timestamps.length; i++) {
+      if (closes[i] != null) {
+        prices.push({ date: new Date(timestamps[i] * 1000), close: closes[i] });
+      }
+    }
+    prices.sort((a, b) => a.date - b.date);
+    indexPriceCache[ticker] = prices;
+    return prices;
+  } catch (e) {
+    console.log(`[Portfolio XIRR] Failed to fetch index ${ticker}:`, e.message);
+    return null;
+  }
+}
+
+function getIndexPriceOnDate(prices, targetDate) {
+  // Binary search for the nearest price on or before targetDate
+  let lo = 0, hi = prices.length - 1;
+  if (hi < 0) return null;
+  if (targetDate < prices[0].date) return prices[0].close; // before data starts, use earliest
+  if (targetDate >= prices[hi].date) return prices[hi].close; // after data ends, use latest
+
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (prices[mid].date <= targetDate) lo = mid;
+    else hi = mid - 1;
+  }
+  return prices[lo].close;
+}
+
+function computeBenchmarkXIRR(transactions, indexPrices, brokerFilter, dateFrom, dateTo) {
+  let txns = [...transactions].sort((a, b) => a.tradeDate - b.tradeDate);
+  if (brokerFilter) txns = txns.filter(t => t.broker === brokerFilter);
+  if (dateFrom) txns = txns.filter(t => t.tradeDate >= dateFrom);
+  if (dateTo) txns = txns.filter(t => t.tradeDate <= dateTo);
+
+  if (txns.length === 0) return null;
+
+  // Simulate investing the same cash flows into the index
+  let indexUnits = 0;
+  const cashFlows = [];
+
+  for (const t of txns) {
+    const indexPrice = getIndexPriceOnDate(indexPrices, t.tradeDate);
+    if (!indexPrice || indexPrice <= 0) continue;
+
+    if (t.txnType === 'buy') {
+      // Buy: same money goes into index
+      const units = t.grossAmount / indexPrice;
+      indexUnits += units;
+      cashFlows.push({ date: t.tradeDate, amount: -t.grossAmount });
+    } else if (t.txnType === 'sell') {
+      // Sell: sell proportional index units
+      if (indexUnits > 0) {
+        const sellRatio = Math.min(t.quantity > 0 ? t.quantity : 1, indexUnits) / indexUnits;
+        const unitsSold = indexUnits * sellRatio;
+        const proceeds = unitsSold * indexPrice;
+        indexUnits -= unitsSold;
+        cashFlows.push({ date: t.tradeDate, amount: proceeds });
+      }
+    }
+  }
+
+  // Terminal value: remaining index units at latest price
+  if (indexUnits > 0) {
+    const latestPrice = indexPrices[indexPrices.length - 1].close;
+    const valDate = new Date();
+    cashFlows.push({ date: valDate, amount: indexUnits * latestPrice });
+  }
+
+  return calculateXIRR(cashFlows);
+}
+
+async function updateBenchmarks(portfolioXirr, brokerFilter, dateFrom, dateTo) {
+  const benchmarkCards = document.getElementById('benchmarkCards');
+  if (!benchmarkCards) return;
+
+  for (const idx of BENCHMARK_INDICES) {
+    const elem = document.getElementById(idx.elemId);
+    const alphaElem = document.getElementById(idx.alphaId);
+    if (elem) { elem.textContent = '...'; elem.className = 'metric-value metric-neutral'; }
+    if (alphaElem) alphaElem.textContent = 'Loading...';
+  }
+
+  // Fetch all index data in parallel
+  const results = await Promise.all(BENCHMARK_INDICES.map(async (idx) => {
+    const prices = await fetchIndexPrices(idx.ticker);
+    if (!prices || prices.length === 0) return { ...idx, xirr: null, error: true };
+    const xirr = computeBenchmarkXIRR(state.transactions, prices, brokerFilter, dateFrom, dateTo);
+    return { ...idx, xirr };
+  }));
+
+  for (const r of results) {
+    const elem = document.getElementById(r.elemId);
+    const alphaElem = document.getElementById(r.alphaId);
+    if (!elem) continue;
+
+    if (r.error || r.xirr === null) {
+      elem.textContent = '—';
+      elem.className = 'metric-value metric-neutral';
+      if (alphaElem) alphaElem.textContent = r.error ? 'Data unavailable' : '';
+    } else {
+      elem.textContent = formatPct(r.xirr * 100);
+      elem.className = 'metric-value ' + (r.xirr >= 0 ? 'metric-positive' : 'metric-negative');
+      if (alphaElem && portfolioXirr !== null) {
+        const alpha = (portfolioXirr - r.xirr) * 100;
+        alphaElem.textContent = (alpha >= 0 ? '+' : '') + alpha.toFixed(1) + '% alpha';
+        alphaElem.style.color = alpha >= 0 ? 'var(--green)' : 'var(--red)';
+      } else if (alphaElem) {
+        alphaElem.textContent = '';
+      }
+    }
+  }
+}
+
+// ===================================================================
 // DASHBOARD
 // ===================================================================
 function recalcDashboard() {
@@ -2452,6 +2607,9 @@ function recalcDashboard() {
 
   // Broker-wise XIRR cards
   renderBrokerXirrCards(dateFrom, dateTo);
+
+  // Benchmark comparison (async — renders when data arrives)
+  updateBenchmarks(xirr, brokerFilter, dateFrom, dateTo);
 
   // Charts
   renderCharts(txns, brokerFilter, dateFrom, dateTo);
