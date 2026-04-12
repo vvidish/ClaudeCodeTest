@@ -2283,10 +2283,32 @@ function recalcDashboard() {
   if (brokerFilter) relevantHoldings = relevantHoldings.filter(h => h.broker === brokerFilter);
   const currentValue = relevantHoldings.reduce((s, h) => s + h.value, 0);
 
-  const realizedGain = totalSold + totalDividends - totalCharges;
-  // For unrealized: current value - remaining cost basis
-  const netInvested = totalInvested - totalSold;
-  const unrealizedGain = currentValue - Math.max(netInvested, 0);
+  // Calculate realized gain using average cost basis per symbol
+  // Sort all txns chronologically, track avg cost per symbol, compute realized P&L on sells
+  const sortedTxns = [...txns].sort((a, b) => a.tradeDate - b.tradeDate);
+  const costBasis = {}; // { symbol: { qty, totalCost } }
+  let realizedGain = 0;
+  for (const t of sortedTxns) {
+    if (!costBasis[t.symbol]) costBasis[t.symbol] = { qty: 0, totalCost: 0 };
+    const cb = costBasis[t.symbol];
+    if (t.txnType === 'buy') {
+      cb.totalCost += t.grossAmount;
+      cb.qty += t.quantity;
+    } else if (t.txnType === 'sell') {
+      const avgCost = cb.qty > 0 ? cb.totalCost / cb.qty : 0;
+      const costOfSold = avgCost * t.quantity;
+      realizedGain += t.grossAmount - costOfSold;
+      cb.totalCost = Math.max(0, cb.totalCost - costOfSold);
+      cb.qty = Math.max(0, cb.qty - t.quantity);
+    } else if (t.txnType === 'dividend') {
+      realizedGain += t.grossAmount;
+    }
+  }
+  realizedGain -= totalCharges;
+
+  // Unrealized gain: current holding value - remaining cost basis of held shares
+  const totalRemainingCost = Object.values(costBasis).reduce((s, cb) => s + (cb.qty > 0 ? cb.totalCost : 0), 0);
+  const unrealizedGain = currentValue - totalRemainingCost;
   const absoluteReturn = realizedGain + unrealizedGain;
 
   // Update metric cards
@@ -2301,7 +2323,7 @@ function recalcDashboard() {
   const mUnrealized = document.getElementById('metricUnrealized');
   mUnrealized.textContent = formatINR(unrealizedGain);
   mUnrealized.className = 'metric-value ' + (unrealizedGain >= 0 ? 'metric-positive' : 'metric-negative');
-  document.getElementById('metricUnrealizedPct').textContent = netInvested > 0 ? formatPct(unrealizedGain / netInvested * 100) : '';
+  document.getElementById('metricUnrealizedPct').textContent = totalRemainingCost > 0 ? formatPct(unrealizedGain / totalRemainingCost * 100) : '';
 
   const mAbsReturn = document.getElementById('metricAbsReturn');
   mAbsReturn.textContent = formatINR(absoluteReturn);
