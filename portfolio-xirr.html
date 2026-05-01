@@ -545,6 +545,11 @@ td.amount-negative { color: var(--red); }
     Portfolio XIRR
   </div>
   <div class="header-actions">
+    <div id="syncPanel" style="display:none;align-items:center;gap:0.5rem">
+      <span id="syncStatusText" style="font-size:0.78rem;color:var(--text-secondary)"></span>
+      <button class="btn btn-sm" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="loadFromServer()" title="Load transactions from sync server">Load</button>
+      <button class="btn btn-sm" onclick="triggerSync()" title="Run a sync now">Sync Now</button>
+    </div>
     <button class="btn btn-sm" onclick="loadDemoData()" title="Load sample data">Demo</button>
     <button class="btn btn-sm" onclick="exportTransactions()" title="Export transactions as CSV">Export CSV</button>
     <button class="btn-icon" onclick="toggleTheme()" title="Toggle theme" id="themeToggle">
@@ -1588,6 +1593,9 @@ function importPreviewedData() {
   updateTransactionsUI();
   updateStockFilter();
   computeHoldingsFromTxns();
+
+  // Push to sync server if running (silent — won't disrupt manual flow)
+  pushToSyncServer(state.transactions);
 
   // Auto-switch to dashboard
   document.querySelector('[data-tab="dashboard"]').click();
@@ -2996,6 +3004,96 @@ function loadDemoData() {
 // ===================================================================
 document.getElementById('valuationDate').value = state.valuationDate;
 renderHoldings();
+
+// ===================================================================
+// SYNC SERVER INTEGRATION  (portfolio-sync/server.py on localhost:8000)
+// ===================================================================
+const SYNC_SERVER = 'http://localhost:8000';
+
+async function checkSyncServer() {
+  try {
+    const resp = await fetch(`${SYNC_SERVER}/api/status`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const panel = document.getElementById('syncPanel');
+    const label = document.getElementById('syncStatusText');
+    panel.style.display = 'flex';
+    if (data.last_synced) {
+      const d = new Date(data.last_synced);
+      label.textContent = `Synced ${d.toLocaleDateString('en-IN', { day:'2-digit', month:'short' })} ${d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' })}`;
+    } else {
+      label.textContent = 'Server connected';
+    }
+  } catch {
+    // Server not running — silent, keep manual upload UI
+  }
+}
+
+async function loadFromServer() {
+  try {
+    showToast('Loading from sync server…', 'info');
+    const resp = await fetch(`${SYNC_SERVER}/api/transactions`);
+    if (!resp.ok) throw new Error(`Server returned ${resp.status}`);
+    const txns = await resp.json();
+    if (!txns.length) { showToast('No transactions in sync server yet. Run a sync first.', 'warning'); return; }
+
+    state.transactions = txns.map(t => ({ ...t, tradeDate: new Date(t.tradeDate) }));
+    deduplicateTransactions();
+    updateStockFilter();
+    computeHoldingsFromTxns();
+    showToast(`Loaded ${state.transactions.length} transactions from sync server`, 'success');
+    document.querySelector('[data-tab="dashboard"]').click();
+    checkSyncServer();
+  } catch (e) {
+    showToast(`Load failed: ${e.message}`, 'error');
+  }
+}
+
+async function triggerSync() {
+  try {
+    showToast('Sync triggered — this may take up to 60s…', 'info');
+    const resp = await fetch(`${SYNC_SERVER}/api/sync/trigger`, { method: 'POST' });
+    const result = await resp.json();
+
+    (result.errors || []).forEach(e => showToast(e, 'warning'));
+
+    const parts = [];
+    if (result.upstox) parts.push(`Upstox: ${result.upstox.trades_added} new`);
+    if (result.email)  parts.push(`Email: ${result.email.trades_added} new`);
+    showToast(`Sync complete — ${parts.join(', ') || 'no new trades'}`, 'success');
+
+    await loadFromServer();
+  } catch (e) {
+    showToast(`Sync failed: ${e.message}`, 'error');
+  }
+}
+
+// Also wire up the "Save to Sync Server" path: after a manual CSV import,
+// push those transactions to the sync server so they persist in SQLite.
+async function pushToSyncServer(txns) {
+  try {
+    const payload = txns.map(t => ({
+      ...t,
+      tradeDate: t.tradeDate instanceof Date ? t.tradeDate.toISOString().split('T')[0] : t.tradeDate,
+    }));
+    const resp = await fetch(`${SYNC_SERVER}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      const r = await resp.json();
+      showToast(`Saved ${r.new} new transactions to sync server`, 'info');
+    }
+  } catch {
+    // Sync server not running — silent, no disruption to manual flow
+  }
+}
+
+// Check server on page load
+checkSyncServer();
 </script>
 </body>
 </html>

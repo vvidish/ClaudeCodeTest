@@ -1,0 +1,17 @@
+{
+  "upstox": {
+    "api_key": "YOUR_UPSTOX_API_KEY",
+    "api_secret": "YOUR_UPSTOX_API_SECRET",
+    "redirect_uri": "http://localhost:8000/api/sync/upstox/callback",
+    "access_token": ""
+  },
+  "email": {
+    "imap_host": "imap.gmail.com",
+    "address": "you@gmail.com",
+    "app_password": "xxxx xxxx xxxx xxxx"
+  },
+  "scheduler": {
+    "hour": 18,
+    "minute": 0
+  }
+}
